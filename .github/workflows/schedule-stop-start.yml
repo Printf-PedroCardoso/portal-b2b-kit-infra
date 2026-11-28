@@ -1,17 +1,14 @@
 # ==============================================================================
-# Economia de Creditos AWS — Stop (00:00 BRT) e Start (09:50 BRT -> pronto 10:00)
-# Para e inicia as EC2 (app1, app2, msg) e o RDS do ambiente de integracao.
-# Tambem permite acionar manualmente via aba Actions -> Run workflow.
+# Controle Manual de Energia AWS (Start/Stop sob demanda)
+# Para e inicia as EC2 (app1, app2, msg) e o RDS do ambiente de integracao
+# via aba Actions -> Run workflow.
+# O agendamento automatico (00:00 stop / 09:50 start BRT) e gerenciado pelo
+# AWS EventBridge Scheduler (terraform/modules/scheduler).
 # ==============================================================================
 
-name: Agendamento Stop/Start AWS (Integracao)
+name: Controle Manual Stop/Start AWS (Integracao)
 
 on:
-  schedule:
-    # 00:00 Horario de Brasilia (UTC-3) = 03:00 UTC
-    - cron: "0 3 * * *"
-    # 09:50 Horario de Brasilia (UTC-3) = 12:50 UTC (RDS + msg sobem antes de app1/app2)
-    - cron: "50 12 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -39,13 +36,7 @@ jobs:
       - name: Determinar acao (start ou stop)
         id: decide
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            ACTION="${{ inputs.action }}"
-          elif [[ "${{ github.event.schedule }}" == "0 3 * * *" ]]; then
-            ACTION="stop"
-          else
-            ACTION="start"
-          fi
+          ACTION="${{ inputs.action }}"
           echo "action=${ACTION}" >> "$GITHUB_OUTPUT"
           echo "==> Acao selecionada: ${ACTION}"
 

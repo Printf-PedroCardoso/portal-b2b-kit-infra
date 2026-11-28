@@ -148,3 +148,17 @@ module "budgets" {
   subscriber_emails = [var.alert_email]
   tags              = local.standard_tags
 }
+
+# 11. Módulo de Agendamento de Energia (Stop 00:00 BRT / Start 09:50-09:58 BRT)
+module "scheduler" {
+  source                     = "../../modules/scheduler"
+  environment                = local.environment
+  project_name               = var.project_name
+  rds_instance_id            = "${var.project_name}-${local.environment}-rds"
+  stop_ec2_instance_ids      = concat(module.compute_app.instance_ids, [module.compute_msg.instance_id])
+  start_msg_ec2_instance_ids = [module.compute_msg.instance_id]
+  # Enquanto estiver em desenvolvimento, liga apenas app1 (app2 fica parada economizando créditos).
+  # Para voltar ao ativo-ativo na entrega/testes de carga, troque para: module.compute_app.instance_ids
+  start_app_ec2_instance_ids = [module.compute_app.instance_ids[0]]
+  tags                       = local.standard_tags
+}

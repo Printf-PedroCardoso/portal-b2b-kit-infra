@@ -39,11 +39,10 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 fi
 
 cd "${APP_DIR}"
-# Carrega AWS_REGION e ECR_REGISTRY
-set -a
-# shellcheck disable=SC1090
-source "${ENV_FILE}"
-set +a
+# Extrai AWS_REGION e ECR_REGISTRY sem dar 'source' no .env
+# (evita erro de shell caso senhas/JWT contenham caracteres especiais como ; & $ !)
+AWS_REGION=$(grep -E '^AWS_REGION=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- | tr -d "\"'")
+ECR_REGISTRY=$(grep -E '^ECR_REGISTRY=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- | tr -d "\"'")
 
 echo "==> [$(hostname)] Fazendo login no Amazon ECR (${ECR_REGISTRY})..."
 aws ecr get-login-password --region "${AWS_REGION}" \

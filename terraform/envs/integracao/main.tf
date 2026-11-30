@@ -76,6 +76,7 @@ module "rds" {
   allocated_storage       = 50
   max_allocated_storage   = 200
   multi_az                = false # Economia de creditos em integracao; voltar para true na entrega/INF-06
+  apply_immediately       = true
   backup_retention_period = 7
   deletion_protection     = false
   skip_final_snapshot     = true

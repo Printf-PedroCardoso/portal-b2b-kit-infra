@@ -102,9 +102,9 @@ resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
   alarm_name          = "${var.project_name}-${var.environment}-unhealthy-hosts-alarm"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
-  metric_name         = "UnhealthyHostCount"
+  metric_name         = "UnHealthyHostCount"
   namespace           = "AWS/ApplicationELB"
-  period              = 10 # 2 avaliações detectam em <= 15s (RNF-02)
+  period              = 60 # Resolução padrão de métricas AWS/ApplicationELB (1 min)
   statistic           = "Maximum"
   threshold           = 1
   alarm_description   = "Dispara quando ao menos 1 instancia de aplicacao falha no health check profundo"
@@ -266,7 +266,7 @@ locals {
           period = 60
           view   = "timeSeries"
           metrics = [
-            ["AWS/ApplicationELB", "UnhealthyHostCount", "TargetGroup", var.target_group_arn_suffix, "LoadBalancer", var.alb_arn_suffix]
+            ["AWS/ApplicationELB", "UnHealthyHostCount", "TargetGroup", var.target_group_arn_suffix, "LoadBalancer", var.alb_arn_suffix]
           ]
           yAxis = { left = { min = 0 } }
         }

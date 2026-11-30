@@ -85,6 +85,12 @@ variable "skip_final_snapshot" {
   default     = true
 }
 
+variable "apply_immediately" {
+  type        = bool
+  description = "Aplica modificações na instância RDS imediatamente em vez de aguardar a janela de manutenção"
+  default     = false
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags padronizadas"

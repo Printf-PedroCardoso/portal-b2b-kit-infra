@@ -59,6 +59,7 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids          = [var.security_group_id]
   deletion_protection             = var.deletion_protection
   skip_final_snapshot             = var.skip_final_snapshot
+  apply_immediately               = var.apply_immediately
   auto_minor_version_upgrade      = true
   copy_tags_to_snapshot           = true
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"] # RNF-34: exporta logs do PostgreSQL para o CloudWatch Logs (online, sem reboot)

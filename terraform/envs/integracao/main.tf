@@ -133,6 +133,7 @@ module "observability" {
   environment             = local.environment
   project_name            = var.project_name
   alert_email             = var.alert_email
+  additional_alert_emails = var.additional_alert_emails
   alb_arn_suffix          = module.alb.alb_arn_suffix
   target_group_arn_suffix = module.alb.target_group_arn_suffix
   rds_instance_id         = module.rds.db_instance_id
@@ -158,7 +159,7 @@ module "budgets" {
   environment       = local.environment
   project_name      = var.project_name
   monthly_limit_usd = "500"
-  subscriber_emails = [var.alert_email]
+  subscriber_emails = distinct(concat([var.alert_email], var.additional_alert_emails))
   tags              = local.standard_tags
 }
 

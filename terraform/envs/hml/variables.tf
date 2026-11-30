@@ -39,3 +39,9 @@ variable "alert_email" {
   description = "E-mail de alerta para monitoramento e orçamento"
   default     = "hml-alertas@portalb2b.local"
 }
+
+variable "additional_alert_emails" {
+  type        = list(string)
+  description = "E-mails adicionais para receber alertas via SNS e Budgets"
+  default     = []
+}

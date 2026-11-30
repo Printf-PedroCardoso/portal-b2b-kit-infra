@@ -54,6 +54,6 @@ resource "aws_instance" "msg" {
   )
 
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, user_data]
   }
 }

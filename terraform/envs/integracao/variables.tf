@@ -40,6 +40,12 @@ variable "alert_email" {
   default     = "integracao-ops@portalb2b.local"
 }
 
+variable "additional_alert_emails" {
+  type        = list(string)
+  description = "E-mails adicionais para receber alertas via SNS e Budgets"
+  default     = []
+}
+
 variable "ami_id" {
   type        = string
   description = "ID explícito da AMI Ubuntu 22.04 LTS (opcional; se vazio, busca via SSM Parameter Store)"

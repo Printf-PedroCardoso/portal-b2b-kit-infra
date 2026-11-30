@@ -89,6 +89,13 @@ resource "aws_sns_topic_subscription" "email" {
   endpoint  = var.alert_email
 }
 
+resource "aws_sns_topic_subscription" "additional_emails" {
+  for_each  = toset([for e in var.additional_alert_emails : e if e != "" && e != var.alert_email])
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = each.value
+}
+
 # 3. Alarme de Falha em Instâncias de Aplicação (RNF-02, RNF-05, RNF-35)
 resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
   count               = var.target_group_arn_suffix != "" && var.alb_arn_suffix != "" ? 1 : 0
@@ -166,12 +173,10 @@ locals {
     for label, id in var.ec2_instance_ids : [local.cw_namespace, "disk_used_percent", "InstanceId", id, "path", "/", { label = label }]
   ]
 
-  ec2_net_metrics = flatten([
-    for label, id in var.ec2_instance_ids : [
-      ["AWS/EC2", "NetworkIn", "InstanceId", id, { label = "${label} In" }],
-      ["AWS/EC2", "NetworkOut", "InstanceId", id, { label = "${label} Out" }]
-    ]
-  ])
+  ec2_net_metrics = concat(
+    [for label, id in var.ec2_instance_ids : ["AWS/EC2", "NetworkIn", "InstanceId", id, { label = "${label} In" }]],
+    [for label, id in var.ec2_instance_ids : ["AWS/EC2", "NetworkOut", "InstanceId", id, { label = "${label} Out" }]]
+  )
 
   dashboard_widgets = concat(
     # Linha 0: EC2 (CPU, Memória, Disco, Rede) - RNF-30

@@ -53,7 +53,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: adot-collector
+        tag: "adot-collector/{{.ID}}"
     networks:
       - portal-net
 
@@ -72,7 +72,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: gateway
+        tag: "gateway/{{.ID}}"
     networks:
       - portal-net
 
@@ -85,7 +85,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: frontends
+        tag: "frontends/{{.ID}}"
     networks:
       - portal-net
 
@@ -109,7 +109,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: usuarios-service
+        tag: "usuarios-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -130,7 +130,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: produtos-service
+        tag: "produtos-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -151,7 +151,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: fornecimentos-service
+        tag: "fornecimentos-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -172,7 +172,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: demanda-service
+        tag: "demanda-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -193,7 +193,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: mercado-service
+        tag: "mercado-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -214,7 +214,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: negociacao-service
+        tag: "negociacao-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -235,7 +235,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: pedidos-service
+        tag: "pedidos-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -256,7 +256,7 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: logistica-service
+        tag: "logistica-service/{{.ID}}"
     networks:
       - portal-net
 
@@ -277,6 +277,6 @@ services:
       driver: awslogs
       options:
         <<: *awslogs-options
-        awslogs-stream-prefix: transportadoras-service
+        tag: "transportadoras-service/{{.ID}}"
     networks:
       - portal-net

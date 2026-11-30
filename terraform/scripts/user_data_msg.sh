@@ -154,11 +154,12 @@ run_rpk() {
   else
     local container
     container=$(docker ps --format '{{.Names}}' | grep -E 'redpanda|rp-2' | head -n1 || true)
-    [[ -n "$${container}" ]] && docker exec "$${container}" rpk "$@" --brokers "$${KAFKA_BROKERS}"
+    [[ -n "$${container}" ]] && docker exec "$${container}" rpk "$@"
   fi
 }
 
-GROUPS=$(run_rpk group list 2>/dev/null | awk 'NR>1 && $2 != "" {print $2}' | sort -u || true)
+GROUPS=""
+GROUPS=$(run_rpk group list 2>/dev/null | awk 'NR>1 && $2 != "" {print $2}' | sort -u) || true
 MAX_LAG=0
 
 if [[ -n "$${GROUPS}" ]]; then

@@ -26,12 +26,13 @@ run_rpk() {
       echo "[ERRO] rpk nao encontrado no host nem em container Redpanda ativo." >&2
       return 1
     fi
-    docker exec "${container}" rpk "$@" --brokers "${KAFKA_BROKERS}"
+    docker exec "${container}" rpk "$@"
   fi
 }
 
 # Lista todos os consumer groups ativos (ignora linha de cabeçalho BROKER/GROUP)
-GROUPS=$(run_rpk group list 2>/dev/null | awk 'NR>1 && $2 != "" {print $2}' | sort -u || true)
+GROUPS=""
+GROUPS=$(run_rpk group list 2>/dev/null | awk 'NR>1 && $2 != "" {print $2}' | sort -u) || true
 
 MAX_LAG=0
 

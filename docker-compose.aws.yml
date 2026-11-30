@@ -12,6 +12,8 @@ x-common-env: &common-env
   DB_HOST: ${RDS_HOST}
   DB_PORT: ${DB_PORT:-5432}
   DB_NAME: ${DB_NAME:-portal_b2b}
+  PGSSLMODE: require
+  DB_SSLMODE: require
   DB_POOL_MIN: "1"
   DB_POOL_MAX: "5"
   KAFKA_BOOTSTRAP_SERVERS: ${MSG_PRIVATE_IP}:19092
@@ -61,7 +63,7 @@ services:
       DB_USER: svc_usuarios
       DB_PASSWORD: ${DB_PASS_SVC_USUARIOS}
       DB_SCHEMA: usuarios
-      DATABASE_URL: postgresql://svc_usuarios:${DB_PASS_SVC_USUARIOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_usuarios:${DB_PASS_SVC_USUARIOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -76,7 +78,7 @@ services:
       DB_USER: svc_produtos
       DB_PASSWORD: ${DB_PASS_SVC_PRODUTOS}
       DB_SCHEMA: produtos
-      DATABASE_URL: postgresql://svc_produtos:${DB_PASS_SVC_PRODUTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_produtos:${DB_PASS_SVC_PRODUTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -91,7 +93,7 @@ services:
       DB_USER: svc_fornecimentos
       DB_PASSWORD: ${DB_PASS_SVC_FORNECIMENTOS}
       DB_SCHEMA: fornecimentos
-      DATABASE_URL: postgresql://svc_fornecimentos:${DB_PASS_SVC_FORNECIMENTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_fornecimentos:${DB_PASS_SVC_FORNECIMENTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -106,7 +108,7 @@ services:
       DB_USER: svc_demanda
       DB_PASSWORD: ${DB_PASS_SVC_DEMANDA}
       DB_SCHEMA: demanda
-      DATABASE_URL: postgresql://svc_demanda:${DB_PASS_SVC_DEMANDA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_demanda:${DB_PASS_SVC_DEMANDA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -121,7 +123,7 @@ services:
       DB_USER: svc_mercado
       DB_PASSWORD: ${DB_PASS_SVC_MERCADO}
       DB_SCHEMA: mercado
-      DATABASE_URL: postgresql://svc_mercado:${DB_PASS_SVC_MERCADO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_mercado:${DB_PASS_SVC_MERCADO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -136,7 +138,7 @@ services:
       DB_USER: svc_negociacao
       DB_PASSWORD: ${DB_PASS_SVC_NEGOCIACAO}
       DB_SCHEMA: negociacao
-      DATABASE_URL: postgresql://svc_negociacao:${DB_PASS_SVC_NEGOCIACAO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_negociacao:${DB_PASS_SVC_NEGOCIACAO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -151,7 +153,7 @@ services:
       DB_USER: svc_pedidos
       DB_PASSWORD: ${DB_PASS_SVC_PEDIDOS}
       DB_SCHEMA: pedidos
-      DATABASE_URL: postgresql://svc_pedidos:${DB_PASS_SVC_PEDIDOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_pedidos:${DB_PASS_SVC_PEDIDOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -166,7 +168,7 @@ services:
       DB_USER: svc_logistica
       DB_PASSWORD: ${DB_PASS_SVC_LOGISTICA}
       DB_SCHEMA: logistica
-      DATABASE_URL: postgresql://svc_logistica:${DB_PASS_SVC_LOGISTICA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_logistica:${DB_PASS_SVC_LOGISTICA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net
 
@@ -181,6 +183,6 @@ services:
       DB_USER: svc_transportadoras
       DB_PASSWORD: ${DB_PASS_SVC_TRANSPORTADORAS}
       DB_SCHEMA: transportadoras
-      DATABASE_URL: postgresql://svc_transportadoras:${DB_PASS_SVC_TRANSPORTADORAS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}
+      DATABASE_URL: postgresql://svc_transportadoras:${DB_PASS_SVC_TRANSPORTADORAS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
     networks:
       - portal-net

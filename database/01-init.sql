@@ -263,53 +263,10 @@ CREATE TABLE IF NOT EXISTS pedidos.processed_events (
   processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Schema logistica
-CREATE TABLE IF NOT EXISTS logistica.solicitacao_frete (
-  id VARCHAR(64) PRIMARY KEY,
-  pedido_id VARCHAR(64) NOT NULL,
-  status VARCHAR(32) NOT NULL, -- ABERTA, COTADA, SELECIONADA
-  criado_em TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS logistica.cotacao (
-  id VARCHAR(64) PRIMARY KEY,
-  solicitacao_id VARCHAR(64) NOT NULL,
-  transportadora_id VARCHAR(64) NOT NULL,
-  preco NUMERIC(12, 2) NOT NULL,
-  prazo_dias INT NOT NULL,
-  selecionada BOOLEAN DEFAULT FALSE,
-  criado_em TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS logistica.idempotency_keys (
-  key VARCHAR(128) PRIMARY KEY,
-  response_payload JSONB NOT NULL,
-  criado_em TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS logistica.processed_events (
-  event_id VARCHAR(64) PRIMARY KEY,
-  processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
--- Schema transportadoras
-CREATE TABLE IF NOT EXISTS transportadoras.transportadora (
-  id VARCHAR(64) PRIMARY KEY,
-  empresa_id VARCHAR(64) NOT NULL,
-  criado_em TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS transportadoras.regra_cotacao (
-  id VARCHAR(64) PRIMARY KEY,
-  transportadora_id VARCHAR(64) NOT NULL,
-  preco_base NUMERIC(12, 2) NOT NULL,
-  prazo_dias INT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS transportadoras.processed_events (
-  event_id VARCHAR(64) PRIMARY KEY,
-  processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
+-- Schemas logistica e transportadoras (Grupo 5 — issue #5):
+-- As tabelas oficiais destes schemas são criadas pelas migrações do repositório
+-- portal-b2b-logistica-transporte executadas como portal_ddl (001..008 e 001..005).
+-- As permissões DML futuras já estão garantidas via ALTER DEFAULT PRIVILEGES abaixo.
 
 RESET ROLE;
 

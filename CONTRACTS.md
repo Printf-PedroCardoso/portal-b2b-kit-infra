@@ -27,7 +27,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 
 ---
 
-## 2. Matriz dos 18 Tópicos Oficiais (CT-E08, CT-E09)
+## 2. Matriz dos 22 Tópicos Oficiais (CT-E08, CT-E09)
 
 ### 2.1 Tópicos de Negócio (1 a 15)
 
@@ -44,10 +44,10 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 9 | `lance_realizado` | `negociacao-service` | `mercado-service` | `negociacaoId` |
 | 10 | `negociacao_fechada` | `negociacao-service` | `pedidos-service` | `negociacaoId` |
 | 11 | `pedido_criado` | `pedidos-service` | `logistica-service` | `pedidoId` |
-| 12 | `pedido_atualizado` | `pedidos-service` | `logistica-service` | `pedidoId` |
-| 13 | `solicitacao_frete_criada` | `logistica-service` | `transportadoras-service` | `solicitacaoFreteId` |
+| 12 | `pedido_atualizado` | `pedidos-service` | `logistica-service`, `transportadoras-service` | `pedidoId` |
+| 13 | `solicitacao_frete_criada` | `logistica-service` | `transportadoras-service`, `pedidos-service` | `solicitacaoFreteId` |
 | 14 | `cotacao_recebida` | `transportadoras-service` | `logistica-service` | `solicitacaoFreteId` |
-| 15 | `frete_selecionado` | `logistica-service` | `pedidos-service` | `pedidoId` |
+| 15 | `frete_selecionado` | `logistica-service` | `pedidos-service`, `transportadoras-service` | `pedidoId` |
 
 ### 2.2 Tópicos de Governança e Segurança — Identity-Service (16 a 18, issue #2)
 
@@ -56,6 +56,15 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 16 | `tenant_bloqueado` | `usuarios-service` | Serviços de domínio / auditoria | `tenantId` |
 | 17 | `usuario_bloqueado` | `usuarios-service` | Serviços de domínio / auditoria | `usuarioId` |
 | 18 | `sessao_comprometida` | `usuarios-service` | Serviços de domínio / auditoria | `usuarioId` |
+
+### 2.3 Tópicos de Logística e Transporte (19 a 22, issue #5)
+
+| # | Nome do Tópico | Serviço Dono (Produtor) | Serviços Consumidores | Chave de Partição (`aggregateId`) |
+|---|---|---|---|---|
+| 19 | `rastreio_atualizado` | `transportadoras-service` | `logistica-service` | `pedidoId` |
+| 20 | `entrega_concluida` | `logistica-service` | `pedidos-service` | `pedidoId` |
+| 21 | `frete_indisponivel` | `logistica-service` | `pedidos-service` | `pedidoId` |
+| 22 | `relogio_ajustado` | `logistica-service` | `transportadoras-service` | `"relogio"` |
 
 ### Tópicos de Falha / Dead Letter (CT-E06)
 Cada serviço consumidor possui seu respectivo tópico DLT para mensagens não processáveis após 3 tentativas:

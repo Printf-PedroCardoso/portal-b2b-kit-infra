@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 15 Tópicos de Negócio no Redpanda (CT-E09, RNF-43)
+# Script de Inicialização dos 22 Tópicos Oficiais no Redpanda (CT-E09, RNF-43)
 # ==============================================================================
 
 set -euo pipefail
 
 BROKERS="${KAFKA_BOOTSTRAP_SERVERS:-localhost:19092}"
 PARTITIONS=3 # CT-E09: 3 partições
-REPLICATION=3 # RFI-07: fator de replicação 3
+REPLICATION="${KAFKA_REPLICATION_FACTOR:-3}" # RFI-07: fator de replicação 3
 
 TOPICS=(
   "empresa_cadastrada"
@@ -29,6 +29,11 @@ TOPICS=(
   "tenant_bloqueado"
   "usuario_bloqueado"
   "sessao_comprometida"
+  # Tópicos de Logística e Transporte (issue #5)
+  "rastreio_atualizado"
+  "entrega_concluida"
+  "frete_indisponivel"
+  "relogio_ajustado"
 )
 
 DLT_TOPICS=(
@@ -43,7 +48,7 @@ DLT_TOPICS=(
   "transportadoras.dlt"
 )
 
-echo "==> Inicializando 15 topicos de negocio no cluster Redpanda ($BROKERS)..."
+echo "==> Inicializando ${#TOPICS[@]} topicos oficiais no cluster Redpanda ($BROKERS)..."
 
 for topic in "${TOPICS[@]}"; do
   echo "--> Criando topico: $topic (particoes=$PARTITIONS, replicacao=$REPLICATION, retencao=7d)"
@@ -83,4 +88,4 @@ for dlt in "${DLT_TOPICS[@]}"; do
   fi
 done
 
-echo "==> Todos os 15 topicos de negocio e DLTs criados com sucesso!"
+echo "==> Todos os ${#TOPICS[@]} topicos oficiais e DLTs criados com sucesso!"

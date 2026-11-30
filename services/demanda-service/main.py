@@ -11,6 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from common.logger import setup_logger, correlation_id_ctx
 from common.errors import ProblemException, problem_exception_handler
+from common.telemetry import setup_telemetry
 from common.events import publish_event
 
 SERVICE_NAME = "demanda-service"
@@ -26,6 +27,7 @@ app = FastAPI(
 )
 
 app.add_exception_handler(ProblemException, problem_exception_handler)
+setup_telemetry(app, SERVICE_NAME)
 
 db_demandas = {}
 recorrentes_em_execucao = {}
@@ -62,12 +64,6 @@ async def health_live():
 async def health_ready():
     return {"status": "READY", "service": SERVICE_NAME}
 
-@app.get("/metrics")
-async def metrics():
-    return Response(
-        content=f"# HELP http_requests_total Total HTTP requests\n# TYPE http_requests_total counter\nhttp_requests_total{{service=\"{SERVICE_NAME}\"}} 19\n",
-        media_type="text/plain"
-    )
 
 async def ciclo_demanda_recorrente(demanda_id: str, freq: int):
     """

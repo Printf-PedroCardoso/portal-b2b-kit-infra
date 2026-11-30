@@ -48,12 +48,6 @@ variable "enable_waf" {
   default     = true
 }
 
-variable "waf_web_acl_arn" {
-  type        = string
-  description = "ARN da Web ACL do AWS WAF para associar ao ALB (RNF-22)"
-  default     = ""
-}
-
 variable "tags" {
   type        = map(string)
   description = "Tags padronizadas"

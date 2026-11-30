@@ -2,6 +2,8 @@
 # Módulo de Computação - Aplicações Ativo-Ativo (app1 e app2) - Requisito INF-04
 # ==============================================================================
 
+data "aws_region" "current" {}
+
 # Busca dinâmica da AMI oficial mais recente do Ubuntu 22.04 LTS via SSM Parameter Store (RES-05)
 # Usa ssm:GetParameter em vez de ec2:DescribeImages para compatibilidade com SCPs restritivas
 data "aws_ssm_parameter" "ubuntu" {
@@ -33,7 +35,12 @@ resource "aws_instance" "app" {
     )
   }
 
-  user_data = fileexists(var.user_data_script_path) ? file(var.user_data_script_path) : null
+  user_data = fileexists(var.user_data_script_path) ? templatefile(var.user_data_script_path, {
+    environment  = var.environment
+    aws_region   = data.aws_region.current.name
+    project_name = var.project_name
+  }) : null
+  user_data_replace_on_change = false
 
   metadata_options {
     http_endpoint = "enabled"

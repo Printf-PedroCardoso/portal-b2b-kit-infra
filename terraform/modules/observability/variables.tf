@@ -33,6 +33,18 @@ variable "target_group_arn_suffix" {
   default     = ""
 }
 
+variable "rds_instance_id" {
+  type        = string
+  description = "Identificador da instância RDS PostgreSQL para alarmes e dashboard (RNF-34)"
+  default     = ""
+}
+
+variable "ec2_instance_ids" {
+  type        = map(string)
+  description = "Mapa de rótulo (ex: app1, app2, msg) para Instance ID das EC2 monitoradas no dashboard (RNF-30)"
+  default     = {}
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags padronizadas"

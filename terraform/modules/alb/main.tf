@@ -142,9 +142,75 @@ resource "aws_route53_record" "app" {
   }
 }
 
+# AWS WAF Web ACL com Regras Gerenciadas (RNF-22)
+# Movido do módulo observability via bloco `moved {}` para eliminar ciclo alb <-> observability
+resource "aws_wafv2_web_acl" "this" {
+  name        = "${var.project_name}-${var.environment}-waf"
+  description = "WAF com protecao Common Rule Set e Known Bad Inputs para ALB"
+  scope       = "REGIONAL"
+
+  default_action {
+    allow {}
+  }
+
+  # Regra Gerenciada AWS: Common Rule Set
+  rule {
+    name     = "AWSManagedRulesCommonRuleSet"
+    priority = 1
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesCommonRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "AWSManagedRulesCommonRuleSetMetric"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # Regra Gerenciada AWS: Known Bad Inputs
+  rule {
+    name     = "AWSManagedRulesKnownBadInputsRuleSet"
+    priority = 2
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "AWSManagedRulesKnownBadInputsRuleSetMetric"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "${var.project_name}-${var.environment}-waf-metrics"
+    sampled_requests_enabled   = true
+  }
+
+  tags = var.tags
+}
+
 # Associação do AWS WAF com o ALB (RNF-22)
 resource "aws_wafv2_web_acl_association" "this" {
   count        = var.enable_waf ? 1 : 0
   resource_arn = aws_lb.this.arn
-  web_acl_arn  = var.waf_web_acl_arn
+  web_acl_arn  = aws_wafv2_web_acl.this.arn
 }

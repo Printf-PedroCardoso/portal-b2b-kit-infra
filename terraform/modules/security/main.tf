@@ -221,7 +221,7 @@ resource "aws_iam_policy" "ec2_least_privilege" {
           "arn:aws:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:${var.project_name}/${var.environment}/*"
         ]
       },
-      # Envio de logs e métricas para o CloudWatch
+      # Envio de logs e métricas para o CloudWatch (RNF-29, RNF-30, RNF-36)
       {
         Effect = "Allow"
         Action = [
@@ -230,7 +230,17 @@ resource "aws_iam_policy" "ec2_least_privilege" {
           "logs:DescribeLogStreams"
         ]
         Resource = [
-          "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/ec2/${var.project_name}/${var.environment}/*"
+          "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/ec2/${var.project_name}/${var.environment}/*",
+          "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/ec2/${var.project_name}/${var.environment}/*:log-stream:*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "logs:DescribeLogGroups"
+        ]
+        Resource = [
+          "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:*"
         ]
       },
       {
@@ -244,6 +254,27 @@ resource "aws_iam_policy" "ec2_least_privilege" {
             "cloudwatch:namespace" : "PortalB2B/${var.environment}"
           }
         }
+      },
+      # Leitura de metadados EC2 para dimensões e métricas de disco do CloudWatch Agent (RNF-30)
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeTags",
+          "ec2:DescribeVolumes"
+        ]
+        Resource = "*"
+      },
+      # Envio de traces distribuídos para o AWS X-Ray pelo ADOT Collector (RNF-32)
+      {
+        Effect = "Allow"
+        Action = [
+          "xray:PutTraceSegments",
+          "xray:PutTelemetryRecords",
+          "xray:GetSamplingRules",
+          "xray:GetSamplingTargets",
+          "xray:GetSamplingStatisticSummaries"
+        ]
+        Resource = "*"
       },
       # Download de imagens de containers do repositório ECR
       {

@@ -128,67 +128,301 @@ resource "aws_cloudwatch_metric_alarm" "kafka_consumer_lag" {
   tags = var.tags
 }
 
-# 5. AWS WAF Web ACL com Regras Gerenciadas (RNF-22)
-resource "aws_wafv2_web_acl" "this" {
-  name        = "${var.project_name}-${var.environment}-waf"
-  description = "WAF com protecao Common Rule Set e Known Bad Inputs para ALB"
-  scope       = "REGIONAL"
+# 5. Alarme de Conexões Elevadas no RDS PostgreSQL (RNF-34, RNF-10)
+resource "aws_cloudwatch_metric_alarm" "rds_high_connections" {
+  count               = var.rds_instance_id != "" ? 1 : 0
+  alarm_name          = "${var.project_name}-${var.environment}-rds-high-connections-alarm"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "DatabaseConnections"
+  namespace           = "AWS/RDS"
+  period              = 60
+  statistic           = "Average"
+  threshold           = 80
+  alarm_description   = "Dispara quando o numero de conexoes ativas no RDS PostgreSQL exceder 80 por 2 minutos (RNF-34)"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
 
-  default_action {
-    allow {}
-  }
-
-  # Regra Gerenciada AWS: Common Rule Set
-  rule {
-    name     = "AWSManagedRulesCommonRuleSet"
-    priority = 1
-
-    override_action {
-      none {}
-    }
-
-    statement {
-      managed_rule_group_statement {
-        name        = "AWSManagedRulesCommonRuleSet"
-        vendor_name = "AWS"
-      }
-    }
-
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "AWSManagedRulesCommonRuleSetMetric"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  # Regra Gerenciada AWS: Known Bad Inputs
-  rule {
-    name     = "AWSManagedRulesKnownBadInputsRuleSet"
-    priority = 2
-
-    override_action {
-      none {}
-    }
-
-    statement {
-      managed_rule_group_statement {
-        name        = "AWSManagedRulesKnownBadInputsRuleSet"
-        vendor_name = "AWS"
-      }
-    }
-
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "AWSManagedRulesKnownBadInputsRuleSetMetric"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  visibility_config {
-    cloudwatch_metrics_enabled = true
-    metric_name                = "${var.project_name}-${var.environment}-waf-metrics"
-    sampled_requests_enabled   = true
+  dimensions = {
+    DBInstanceIdentifier = var.rds_instance_id
   }
 
   tags = var.tags
+}
+
+# 6. CloudWatch Dashboard Consolidado de Observabilidade (RNF-30, RNF-33, RNF-34)
+locals {
+  cw_namespace = "PortalB2B/${var.environment}"
+
+  ec2_cpu_metrics = [
+    for label, id in var.ec2_instance_ids : ["AWS/EC2", "CPUUtilization", "InstanceId", id, { label = label }]
+  ]
+
+  ec2_mem_metrics = [
+    for label, id in var.ec2_instance_ids : [local.cw_namespace, "mem_used_percent", "InstanceId", id, { label = label }]
+  ]
+
+  ec2_disk_metrics = [
+    for label, id in var.ec2_instance_ids : [local.cw_namespace, "disk_used_percent", "InstanceId", id, "path", "/", { label = label }]
+  ]
+
+  ec2_net_metrics = flatten([
+    for label, id in var.ec2_instance_ids : [
+      ["AWS/EC2", "NetworkIn", "InstanceId", id, { label = "${label} In" }],
+      ["AWS/EC2", "NetworkOut", "InstanceId", id, { label = "${label} Out" }]
+    ]
+  ])
+
+  dashboard_widgets = concat(
+    # Linha 0: EC2 (CPU, Memória, Disco, Rede) - RNF-30
+    length(var.ec2_instance_ids) > 0 ? tolist([
+      {
+        type   = "metric"
+        x      = 0
+        y      = 0
+        width  = 6
+        height = 6
+        properties = {
+          title   = "EC2 - CPU (%)"
+          region  = data.aws_region.current.name
+          stat    = "Average"
+          period  = 60
+          view    = "timeSeries"
+          metrics = local.ec2_cpu_metrics
+          yAxis   = { left = { min = 0, max = 100 } }
+        }
+      }
+    ]) : [],
+    length(var.ec2_instance_ids) > 0 ? tolist([
+      {
+        type   = "metric"
+        x      = 6
+        y      = 0
+        width  = 6
+        height = 6
+        properties = {
+          title   = "EC2 - Memoria (%)"
+          region  = data.aws_region.current.name
+          stat    = "Average"
+          period  = 60
+          view    = "timeSeries"
+          metrics = local.ec2_mem_metrics
+          yAxis   = { left = { min = 0, max = 100 } }
+        }
+      }
+    ]) : [],
+    length(var.ec2_instance_ids) > 0 ? tolist([
+      {
+        type   = "metric"
+        x      = 12
+        y      = 0
+        width  = 6
+        height = 6
+        properties = {
+          title   = "EC2 - Disco / (%)"
+          region  = data.aws_region.current.name
+          stat    = "Average"
+          period  = 60
+          view    = "timeSeries"
+          metrics = local.ec2_disk_metrics
+          yAxis   = { left = { min = 0, max = 100 } }
+        }
+      }
+    ]) : [],
+    length(var.ec2_instance_ids) > 0 ? tolist([
+      {
+        type   = "metric"
+        x      = 18
+        y      = 0
+        width  = 6
+        height = 6
+        properties = {
+          title   = "EC2 - Rede (Bytes)"
+          region  = data.aws_region.current.name
+          stat    = "Sum"
+          period  = 60
+          view    = "timeSeries"
+          metrics = local.ec2_net_metrics
+        }
+      }
+    ]) : [],
+    # Linha 1: ALB (Saúde, 5XX, Latência p95) - RNF-02 / RNF-35
+    var.alb_arn_suffix != "" && var.target_group_arn_suffix != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 0
+        y      = 6
+        width  = 8
+        height = 6
+        properties = {
+          title  = "ALB - Unhealthy Hosts"
+          region = data.aws_region.current.name
+          stat   = "Maximum"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/ApplicationELB", "UnhealthyHostCount", "TargetGroup", var.target_group_arn_suffix, "LoadBalancer", var.alb_arn_suffix]
+          ]
+          yAxis = { left = { min = 0 } }
+        }
+      }
+    ]) : [],
+    var.alb_arn_suffix != "" && var.target_group_arn_suffix != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 8
+        y      = 6
+        width  = 8
+        height = 6
+        properties = {
+          title  = "ALB - Erros 5XX (ELB & Target)"
+          region = data.aws_region.current.name
+          stat   = "Sum"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", "LoadBalancer", var.alb_arn_suffix, { label = "ELB 5XX" }],
+            ["AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", "LoadBalancer", var.alb_arn_suffix, { label = "Target 5XX" }]
+          ]
+          yAxis = { left = { min = 0 } }
+        }
+      }
+    ]) : [],
+    var.alb_arn_suffix != "" && var.target_group_arn_suffix != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 16
+        y      = 6
+        width  = 8
+        height = 6
+        properties = {
+          title  = "ALB - TargetResponseTime (p95)"
+          region = data.aws_region.current.name
+          stat   = "p95"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", var.alb_arn_suffix, { label = "Latencia p95 (s)" }]
+          ]
+        }
+      }
+    ]) : [],
+    # Linha 2: RDS PostgreSQL (Conexões, CPU, Memória Livre, Latência I/O) - RNF-34
+    var.rds_instance_id != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 0
+        y      = 12
+        width  = 6
+        height = 6
+        properties = {
+          title  = "RDS - DatabaseConnections"
+          region = data.aws_region.current.name
+          stat   = "Average"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", var.rds_instance_id]
+          ]
+          annotations = {
+            horizontal = [
+              { label = "Limite Alarme (80)", value = 80 }
+            ]
+          }
+        }
+      }
+    ]) : [],
+    var.rds_instance_id != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 6
+        y      = 12
+        width  = 6
+        height = 6
+        properties = {
+          title  = "RDS - CPU (%)"
+          region = data.aws_region.current.name
+          stat   = "Average"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", var.rds_instance_id]
+          ]
+          yAxis = { left = { min = 0, max = 100 } }
+        }
+      }
+    ]) : [],
+    var.rds_instance_id != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 12
+        y      = 12
+        width  = 6
+        height = 6
+        properties = {
+          title  = "RDS - FreeableMemory (Bytes)"
+          region = data.aws_region.current.name
+          stat   = "Average"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/RDS", "FreeableMemory", "DBInstanceIdentifier", var.rds_instance_id]
+          ]
+        }
+      }
+    ]) : [],
+    var.rds_instance_id != "" ? tolist([
+      {
+        type   = "metric"
+        x      = 18
+        y      = 12
+        width  = 6
+        height = 6
+        properties = {
+          title  = "RDS - Latencia Leitura/Escrita (s)"
+          region = data.aws_region.current.name
+          stat   = "Average"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            ["AWS/RDS", "ReadLatency", "DBInstanceIdentifier", var.rds_instance_id, { label = "ReadLatency" }],
+            ["AWS/RDS", "WriteLatency", "DBInstanceIdentifier", var.rds_instance_id, { label = "WriteLatency" }]
+          ]
+        }
+      }
+    ]) : [],
+    # Linha 3: Redpanda Consumer Lag - RNF-33
+    [
+      {
+        type   = "metric"
+        x      = 0
+        y      = 18
+        width  = 24
+        height = 6
+        properties = {
+          title  = "Redpanda - ConsumerLag (Mensagens)"
+          region = data.aws_region.current.name
+          stat   = "Maximum"
+          period = 60
+          view   = "timeSeries"
+          metrics = [
+            [local.cw_namespace, "ConsumerLag", { label = "ConsumerLag (Agregado Maximo)" }]
+          ]
+          annotations = {
+            horizontal = [
+              { label = "Limite Alarme RNF-33 (1000)", value = 1000 }
+            ]
+          }
+          yAxis = { left = { min = 0 } }
+        }
+      }
+    ]
+  )
+}
+
+resource "aws_cloudwatch_dashboard" "main" {
+  dashboard_name = "${var.project_name}-${var.environment}-observability"
+  dashboard_body = jsonencode({
+    widgets = local.dashboard_widgets
+  })
 }

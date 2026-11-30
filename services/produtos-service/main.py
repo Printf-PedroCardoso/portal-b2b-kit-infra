@@ -9,6 +9,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from common.logger import setup_logger, correlation_id_ctx
 from common.errors import ProblemException, problem_exception_handler
+from common.telemetry import setup_telemetry
 from common.events import publish_event
 
 SERVICE_NAME = "produtos-service"
@@ -24,6 +25,7 @@ app = FastAPI(
 )
 
 app.add_exception_handler(ProblemException, problem_exception_handler)
+setup_telemetry(app, SERVICE_NAME)
 
 db_produtos = {}
 
@@ -57,12 +59,6 @@ async def health_live():
 async def health_ready():
     return {"status": "READY", "service": SERVICE_NAME}
 
-@app.get("/metrics")
-async def metrics():
-    return Response(
-        content=f"# HELP http_requests_total Total HTTP requests\n# TYPE http_requests_total counter\nhttp_requests_total{{service=\"{SERVICE_NAME}\"}} 33\n",
-        media_type="text/plain"
-    )
 
 @app.post("/api/v1/produtos", status_code=status.HTTP_201_CREATED)
 async def cadastrar_produto(dto: ProdutoCreate):

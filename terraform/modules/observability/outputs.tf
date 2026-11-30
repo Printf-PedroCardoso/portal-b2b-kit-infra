@@ -13,7 +13,7 @@ output "sns_topic_arn" {
   value       = aws_sns_topic.alerts.arn
 }
 
-output "waf_web_acl_arn" {
-  description = "ARN da Web ACL do AWS WAF"
-  value       = aws_wafv2_web_acl.this.arn
+output "dashboard_name" {
+  description = "Nome do CloudWatch Dashboard consolidado de observabilidade"
+  value       = aws_cloudwatch_dashboard.main.dashboard_name
 }

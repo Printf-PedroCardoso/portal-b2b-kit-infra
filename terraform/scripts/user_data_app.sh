@@ -64,7 +64,7 @@ echo "==> [5/7] Configurando diretórios da aplicação e permissões..."
 mkdir -p /opt/portal-b2b/{apps,config,logs,certs}
 chown -R ubuntu:ubuntu /opt/portal-b2b
 
-echo "==> [6/7] Configurando rotação de logs no daemon do Docker..."
+echo "==> [6/8] Configurando rotação de logs no daemon do Docker..."
 cat <<EOF > /etc/docker/daemon.json
 {
   "log-driver": "json-file",
@@ -76,4 +76,59 @@ cat <<EOF > /etc/docker/daemon.json
 EOF
 systemctl restart docker
 
-echo "==> [7/7] Bootstrap concluído com sucesso em $(date -u)!"
+echo "==> [7/8] Instalando e configurando Amazon CloudWatch Agent (RNF-30)..."
+ARCH="$(dpkg --print-architecture)"
+curl -fsSL "https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/$${ARCH}/latest/amazon-cloudwatch-agent.deb" -o /tmp/amazon-cloudwatch-agent.deb
+dpkg -i -E /tmp/amazon-cloudwatch-agent.deb
+rm -f /tmp/amazon-cloudwatch-agent.deb
+
+mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
+cat <<'CWEOF' > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "root"
+  },
+  "metrics": {
+    "namespace": "PortalB2B/${environment}",
+    "append_dimensions": {
+      "InstanceId": "$${aws:InstanceId}"
+    },
+    "aggregation_dimensions": [
+      ["InstanceId"],
+      ["InstanceId", "path"]
+    ],
+    "metrics_collected": {
+      "cpu": {
+        "measurement": ["cpu_usage_idle", "cpu_usage_iowait", "cpu_usage_user", "cpu_usage_system"],
+        "metrics_collection_interval": 60,
+        "totalcpu": true
+      },
+      "mem": {
+        "measurement": ["mem_used_percent", "mem_available_percent"],
+        "metrics_collection_interval": 60
+      },
+      "disk": {
+        "measurement": ["disk_used_percent", "disk_free"],
+        "metrics_collection_interval": 60,
+        "resources": ["/"],
+        "ignore_file_system_types": ["sysfs", "devtmpfs", "tmpfs", "overlay"]
+      },
+      "net": {
+        "measurement": ["bytes_sent", "bytes_recv", "err_in", "err_out"],
+        "metrics_collection_interval": 60,
+        "resources": ["*"]
+      }
+    }
+  }
+}
+CWEOF
+
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+systemctl enable amazon-cloudwatch-agent
+
+echo "==> [8/8] Bootstrap concluído com sucesso (${project_name}/${environment}/${aws_region}) em $(date -u)!"

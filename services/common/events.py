@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 from .logger import setup_logger, correlation_id_ctx
+from .telemetry import inject_trace_context
 
 logger = setup_logger("event-producer")
 
@@ -23,7 +24,8 @@ def build_envelope(
     Constrói o envelope padronizado obrigatório (CT-E01, RF-14).
     """
     corr_id = correlation_id or correlation_id_ctx.get() or str(uuid.uuid4())
-    return {
+    trace_headers = inject_trace_context({})
+    envelope = {
         "eventId": str(uuid.uuid4()),
         "eventType": event_type,
         "eventVersion": "1.0",
@@ -33,6 +35,11 @@ def build_envelope(
         "aggregateId": aggregate_id, # Chave de partição (CT-E02)
         "payload": payload
     }
+    if "traceparent" in trace_headers:
+        envelope["traceparent"] = trace_headers["traceparent"]
+    if "tracestate" in trace_headers:
+        envelope["tracestate"] = trace_headers["tracestate"]
+    return envelope
 
 async def publish_event(
     event_type: str,
@@ -60,11 +67,18 @@ async def publish_event(
         )
         await producer.start()
         try:
+            # Propaga W3C traceparent tambem nos headers Kafka (RNF-32)
+            kafka_headers = [
+                (k, v.encode("utf-8"))
+                for k, v in inject_trace_context({}).items()
+                if v
+            ]
             # Chave de partição garante ordenação estrita por entidade (CT-E02, CT-E03)
             await producer.send_and_wait(
                 topic=event_type,
                 value=envelope,
-                key=str(aggregate_id)
+                key=str(aggregate_id),
+                headers=kafka_headers or None
             )
             logger.info(f"Evento '{event_type}' publicado no broker com sucesso. aggregateId={aggregate_id}")
         finally:

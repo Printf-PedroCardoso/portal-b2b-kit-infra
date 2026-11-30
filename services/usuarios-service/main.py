@@ -12,6 +12,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from common.logger import setup_logger, correlation_id_ctx
 from common.errors import ProblemException, problem_exception_handler
+from common.telemetry import setup_telemetry
 from common.auth import hash_password, verify_password, create_access_token, create_refresh_token
 from common.events import publish_event
 from common.audit import record_audit
@@ -29,6 +30,7 @@ app = FastAPI(
 )
 
 app.add_exception_handler(ProblemException, problem_exception_handler)
+setup_telemetry(app, SERVICE_NAME)
 
 # Armazenamento em memória (garantindo paridade caso banco não esteja online)
 db_empresas = {}
@@ -73,12 +75,6 @@ async def health_live():
 async def health_ready():
     return {"status": "READY", "service": SERVICE_NAME}
 
-@app.get("/metrics")
-async def metrics():
-    return Response(
-        content=f"# HELP http_requests_total Total HTTP requests\n# TYPE http_requests_total counter\nhttp_requests_total{{service=\"{SERVICE_NAME}\"}} 42\n",
-        media_type="text/plain"
-    )
 
 @app.post("/api/v1/usuarios/empresas", status_code=status.HTTP_201_CREATED)
 async def cadastrar_empresa(dto: EmpresaCreate):

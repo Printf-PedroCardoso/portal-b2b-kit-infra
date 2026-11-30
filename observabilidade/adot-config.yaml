@@ -1,0 +1,70 @@
+# ==============================================================================
+# AWS Distro for OpenTelemetry (ADOT) Collector - Portal B2B (RNF-31, RNF-32)
+# Pipeline Traces:  OTLP (4317/4318) -> batch -> AWS X-Ray
+# Pipeline Metrics: Prometheus (/metrics dos 9 servicos) -> batch -> CloudWatch EMF
+# ==============================================================================
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  prometheus:
+    config:
+      global:
+        scrape_interval: 60s
+        scrape_timeout: 10s
+      scrape_configs:
+        - job_name: portal-b2b-services
+          metrics_path: /metrics
+          static_configs:
+            - targets:
+                - usuarios-service:8101
+                - produtos-service:8102
+                - fornecimentos-service:8103
+                - demanda-service:8104
+                - mercado-service:8105
+                - negociacao-service:8106
+                - pedidos-service:8107
+                - logistica-service:8108
+                - transportadoras-service:8109
+
+processors:
+  batch/traces:
+    timeout: 5s
+    send_batch_size: 256
+  batch/metrics:
+    timeout: 60s
+    send_batch_size: 512
+
+exporters:
+  awsxray:
+    region: ${env:AWS_REGION}
+
+  awsemf:
+    region: ${env:AWS_REGION}
+    namespace: PortalB2B/${env:ENVIRONMENT}
+    log_group_name: /aws/ec2/portal-b2b/${env:ENVIRONMENT}/apps
+    log_stream_name: adot-emf
+    dimension_rollup_option: NoDimensionRollup
+    metric_declarations:
+      - dimensions: [[service, path, status_code]]
+        metric_name_selectors:
+          - ^http_requests_total$
+      - dimensions: [[service, path]]
+        metric_name_selectors:
+          - ^http_request_duration_seconds$
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch/traces]
+      exporters: [awsxray]
+    metrics:
+      receivers: [prometheus]
+      processors: [batch/metrics]
+      exporters: [awsemf]

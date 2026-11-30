@@ -22,3 +22,18 @@ output "target_group_arn" {
   description = "ARN do Target Group das aplicações"
   value       = aws_lb_target_group.app.arn
 }
+
+output "alb_arn_suffix" {
+  description = "ARN suffix do ALB para dimensões de métricas CloudWatch"
+  value       = aws_lb.this.arn_suffix
+}
+
+output "target_group_arn_suffix" {
+  description = "ARN suffix do Target Group para dimensões de métricas CloudWatch"
+  value       = aws_lb_target_group.app.arn_suffix
+}
+
+output "waf_web_acl_arn" {
+  description = "ARN da Web ACL do AWS WAF associada ao ALB"
+  value       = aws_wafv2_web_acl.this.arn
+}

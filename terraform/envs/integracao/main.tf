@@ -82,16 +82,13 @@ module "rds" {
   tags                    = local.standard_tags
 }
 
-# 5. Módulo de Observabilidade & WAF
-module "observability" {
-  source       = "../../modules/observability"
-  environment  = local.environment
-  project_name = var.project_name
-  alert_email  = var.alert_email
-  tags         = local.standard_tags
+# Migração de state sem recriação: WAF movido de observability para alb (zero downtime)
+moved {
+  from = module.observability.aws_wafv2_web_acl.this
+  to   = module.alb.aws_wafv2_web_acl.this
 }
 
-# 6. Módulo do Application Load Balancer
+# 5. Módulo do Application Load Balancer & WAF
 module "alb" {
   source            = "../../modules/alb"
   environment       = local.environment
@@ -100,11 +97,10 @@ module "alb" {
   public_subnet_ids = module.network.public_subnet_ids
   security_group_id = module.security.alb_security_group_id
   domain_name       = var.domain_name
-  waf_web_acl_arn   = module.observability.waf_web_acl_arn
   tags              = local.standard_tags
 }
 
-# 7. Módulo de Computação: Aplicações Ativo-Ativo (app1 e app2)
+# 6. Módulo de Computação: Aplicações Ativo-Ativo (app1 e app2)
 module "compute_app" {
   source                = "../../modules/compute_app"
   environment           = local.environment
@@ -118,7 +114,7 @@ module "compute_app" {
   tags                  = local.standard_tags
 }
 
-# 8. Módulo de Computação: Mensageria Redpanda rp-2
+# 7. Módulo de Computação: Mensageria Redpanda rp-2
 module "compute_msg" {
   source                = "../../modules/compute_msg"
   environment           = local.environment
@@ -129,6 +125,23 @@ module "compute_msg" {
   iam_instance_profile  = module.security.ec2_instance_profile_name
   user_data_script_path = "${path.module}/../../scripts/user_data_msg.sh"
   tags                  = local.standard_tags
+}
+
+# 8. Módulo de Observabilidade (Logs, Alarmes, SNS e Dashboard)
+module "observability" {
+  source                  = "../../modules/observability"
+  environment             = local.environment
+  project_name            = var.project_name
+  alert_email             = var.alert_email
+  alb_arn_suffix          = module.alb.alb_arn_suffix
+  target_group_arn_suffix = module.alb.target_group_arn_suffix
+  rds_instance_id         = module.rds.db_instance_id
+  ec2_instance_ids = {
+    app1 = module.compute_app.instance_ids[0]
+    app2 = module.compute_app.instance_ids[1]
+    msg  = module.compute_msg.instance_id
+  }
+  tags = local.standard_tags
 }
 
 # 9. Módulo de Repositórios ECR

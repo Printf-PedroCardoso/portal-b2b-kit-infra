@@ -1,0 +1,51 @@
+Aqui está o checklist completo para quando você for virar para Produção / Entrega Final:
+  ──────
+  ### Cenário A — Se for usar o ambiente atual (integracao) como ambiente final
+
+  1. Reativar o RDS Multi-AZ (INF-06):
+      • Em main.tf:78, troque multi_az = false para multi_az = true e rode terraform apply.
+  2. Reativar a app2 (Ativo-Ativo INF-04):
+      • Em schedule-stop-start.yml:30, troque ACTIVE_APP_NODES: app1 para ACTIVE_APP_NODES: app1,app2.
+      • Em terraform/envs/integracao/main.tf, troque start_app_ec2_instance_ids para module.compute_app.instance_ids (caso mantenha o scheduler EventBridge ativo) e rode terraform apply.
+      • Ligue a app2 (via Actions → Run workflow → start), conecte via SSM e atualize o kit + observabilidade:
+        - sudo git config --global --add safe.directory /opt/portal-b2b
+        - sudo git -C /opt/portal-b2b pull
+        - sudo /opt/portal-b2b/scripts/aws-setup-observability.sh app integracao us-east-2
+      • Dispare um redeploy dos microsserviços (ou copie /opt/portal-b2b/.env.tags da app1 para a app2 e rode:
+        sudo docker compose -f /opt/portal-b2b/docker-compose.aws.yml --env-file /opt/portal-b2b/.env --env-file /opt/portal-b2b/.env.tags up -d)
+        para subir gateway, frontends, adot-collector e os serviços com awslogs na app2.
+  3. Desativar o desligamento automático à meia-noite (se precisar 24/7 nos dias de avaliação):
+      • Desabilite o workflow na aba Actions → Agendamento Stop/Start AWS → ... → Disable workflow.
+
+  ──────
+  ### Cenário B — Se for subir o ambiente dedicado terraform/envs/prod
+
+  1. Preparar variáveis e estado:
+      • Crie terraform/envs/prod/terraform.tfvars (a partir do .example) com senhas novas e fortes (diferentes de integracao), alert_email real, additional_alert_emails (ex.: ["pcardosomatta@gmail.com"]) e domain_name.
+      • (Recomendado) Ative o backend remoto S3 (backend.tf.example → backend.tf).
+  2. Provisionar a infra de prod:
+      • Rode terraform init && terraform plan && terraform apply em terraform/envs/prod — ele já sobe por padrão com app1 + app2 (t3.large), RDS Multi-AZ com exportação de logs PostgreSQL, deletion_protection = true, skip_final_snapshot = false, CloudWatch Dashboard e alarmes (unhealthy_hosts, rds_high_connections, kafka_consumer_lag).
+      • As novas EC2 de prod já nascem com amazon-cloudwatch-agent instalado via user_data (e a msg já nasce com portal-b2b-kafka-lag.timer e awslogs para o Redpanda). Apenas valide com `sudo systemctl status amazon-cloudwatch-agent` e (na msg) `sudo systemctl status portal-b2b-kafka-lag.timer`.
+      • (Obs: se quiser usar o mesmo fluxo de CI/CD em prod, lembre-se de adicionar os outputs ecr_registry_url, ci_deployer_access_key_id e ci_deployer_secret_access_key em outputs.tf.)
+  3. Bootstrap inicial em app1 e app2 de prod:
+      • Rodar git clone em /opt/portal-b2b, executar ./scripts/aws-sync-env.sh <RDS_PROD> <MSG_PROD_IP> <ECR_REGISTRY> us-east-2 prod, aplicar database/01-init.sql (com as senhas das roles do Secrets Manager de prod) e criar os 18 tópicos do Redpanda.
+      • Subir adot-collector, gateway e frontends nas duas máquinas via:
+        sudo docker compose -f /opt/portal-b2b/docker-compose.aws.yml --env-file /opt/portal-b2b/.env --env-file /opt/portal-b2b/.env.tags up -d.
+  4. Apontar os deploys dos grupos para prod:
+      • Atualizar nos workflows o ENVIRONMENT: prod e cadastrar os Secrets do ci_deployer de prod (ou usar GitHub Environments separados para integracao e prod).
+
+  ──────
+  ### Checklist final de validação (antes da apresentação / testes do Grupo de QA)
+
+  [ ] ALB Target Group: confirmar no Console AWS que app1 e app2 estão ambos healthy em /health/ready.
+  [ ] Balanceamento ativo-ativo: chamar curl -kI https://<ALB_DNS>/health algumas vezes e conferir o header X-Served-By alternando entre app1 e app2.
+  [ ] HTTP → HTTPS (RNF-16): confirmar que curl -I http://<ALB_DNS>/ retorna 301 Moved Permanently para https://.
+  [ ] Banco e Mensageria: confirmar que todos os 9 microsserviços respondem 200 OK em /health/ready (banco + Redpanda conectados).
+  [ ] Alertas (SNS / Budgets): abrir todos os e-mails configurados em alert_email e additional_alert_emails (ex.: pcardosomatta@gmail.com) e clicar no link de confirmação do AWS SNS (sem confirmar, nenhum alerta de orçamento ou CloudWatch chega).
+  [ ] Logs centralizados e correlação (RNF-29, RNF-36, RF-15, RNF-27): no CloudWatch Logs Insights (`/aws/ec2/portal-b2b/<env>/apps`), filtrar por um `correlationId` real e confirmar logs JSON de ≥ 3 serviços, sem dados sensíveis, com retenção de 30 dias e criptografia KMS.
+  [ ] Dashboard de Observabilidade (RNF-30, RNF-33, RNF-34): abrir `portal-b2b-<env>-observability` no CloudWatch Dashboards e confirmar CPU/Memória/Disco/Rede de app1, app2 e msg, métricas do ALB, métricas do RDS e ConsumerLag do Redpanda.
+  [ ] Métricas de Aplicação (RNF-31): confirmar `GET /metrics` real nos serviços (sem mock) e métricas `http_requests_total` e `http_request_duration_seconds` no namespace `PortalB2B/<env>`.
+  [ ] Tracing Distribuído no AWS X-Ray (RNF-32): abrir CloudWatch → X-Ray traces → Service map e confirmar o grafo distribuído cobrindo ≥ 3 serviços (HTTP + Kafka via `traceparent`).
+  [ ] Alarmes ativos (RNF-35): confirmar `unhealthy-hosts-alarm`, `rds-high-connections-alarm` e `kafka-consumer-lag-alarm` em estado OK (opcional: testar parando `gateway` na app1 e validar disparo em ≤ 30s no SNS).
+  [ ] HTTPS sem aviso de certificado (opcional): se tiverem domínio próprio no Route 53, passar route53_zone_id e certificate_arn (ACM) no módulo alb.
+  [ ] Pós-entrega (muito importante!): após a nota/apresentação, lembre-se de rodar terraform destroy para zerar os gastos (em prod, antes do destroy, mude deletion_protection = false e skip_final_snapshot = true em main.tf:79-80).

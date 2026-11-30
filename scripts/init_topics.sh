@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 22 Tópicos Oficiais no Redpanda (CT-E09, RNF-43)
+# Script de Inicialização dos 26 Tópicos Oficiais no Redpanda (CT-E09, RNF-43)
 # ==============================================================================
 
 set -euo pipefail
@@ -34,6 +34,11 @@ TOPICS=(
   "entrega_concluida"
   "frete_indisponivel"
   "relogio_ajustado"
+  # Tópicos de Fornecimento e Produtos (issue #8)
+  "produto_atualizado"
+  "produto_excluido"
+  "fornecimento_atualizado"
+  "reserva_estoque_recusada"
 )
 
 DLT_TOPICS=(

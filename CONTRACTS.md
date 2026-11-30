@@ -27,7 +27,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 
 ---
 
-## 2. Matriz dos 22 Tópicos Oficiais (CT-E08, CT-E09)
+## 2. Matriz dos 26 Tópicos Oficiais (CT-E08, CT-E09)
 
 ### 2.1 Tópicos de Negócio (1 a 15)
 
@@ -35,7 +35,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 |---|---|---|---|---|
 | 1 | `empresa_cadastrada` | `usuarios-service` | `fornecimentos-service`, `demanda-service`, `transportadoras-service` | `empresaId` |
 | 2 | `produto_cadastrado` | `produtos-service` | `fornecimentos-service`, `demanda-service`, `mercado-service` | `produtoId` |
-| 3 | `fornecimento_criado` | `fornecimentos-service` | `mercado-service` | `fornecimentoId` |
+| 3 | `fornecimento_criado` | `fornecimentos-service` | `mercado-service`, `produtos-service` | `fornecimentoId` |
 | 4 | `estoque_atualizado` | `fornecimentos-service` | `mercado-service` | `fornecimentoId` |
 | 5 | `demanda_criada` | `demanda-service` | `mercado-service` | `demandaId` |
 | 6 | `demanda_recorrente_gerada` | `demanda-service` | `mercado-service` | `demandaRecorrenteId` |
@@ -43,8 +43,8 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 8 | `leilao_iniciado` | `mercado-service` | `negociacao-service` | `negociacaoId` |
 | 9 | `lance_realizado` | `negociacao-service` | `mercado-service` | `negociacaoId` |
 | 10 | `negociacao_fechada` | `negociacao-service` | `pedidos-service` | `negociacaoId` |
-| 11 | `pedido_criado` | `pedidos-service` | `logistica-service` | `pedidoId` |
-| 12 | `pedido_atualizado` | `pedidos-service` | `logistica-service`, `transportadoras-service` | `pedidoId` |
+| 11 | `pedido_criado` | `pedidos-service` | `logistica-service`, `fornecimentos-service` | `pedidoId` |
+| 12 | `pedido_atualizado` | `pedidos-service` | `logistica-service`, `transportadoras-service`, `fornecimentos-service` | `pedidoId` |
 | 13 | `solicitacao_frete_criada` | `logistica-service` | `transportadoras-service`, `pedidos-service` | `solicitacaoFreteId` |
 | 14 | `cotacao_recebida` | `transportadoras-service` | `logistica-service` | `solicitacaoFreteId` |
 | 15 | `frete_selecionado` | `logistica-service` | `pedidos-service`, `transportadoras-service` | `pedidoId` |
@@ -65,6 +65,15 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 20 | `entrega_concluida` | `logistica-service` | `pedidos-service` | `pedidoId` |
 | 21 | `frete_indisponivel` | `logistica-service` | `pedidos-service` | `pedidoId` |
 | 22 | `relogio_ajustado` | `logistica-service` | `transportadoras-service` | `"relogio"` |
+
+### 2.4 Tópicos de Fornecimento e Produtos (23 a 26, issue #8)
+
+| # | Nome do Tópico | Serviço Dono (Produtor) | Serviços Consumidores | Chave de Partição (`aggregateId`) |
+|---|---|---|---|---|
+| 23 | `produto_atualizado` | `produtos-service` | `fornecimentos-service`, `mercado-service`, `pedidos-service`, `demanda-service` | `produtoId` |
+| 24 | `produto_excluido` | `produtos-service` | `fornecimentos-service`, `demanda-service` | `produtoId` |
+| 25 | `fornecimento_atualizado` | `fornecimentos-service` | `mercado-service` | `fornecimentoId` |
+| 26 | `reserva_estoque_recusada` | `fornecimentos-service` | `pedidos-service` | `pedidoId` |
 
 ### Tópicos de Falha / Dead Letter (CT-E06)
 Cada serviço consumidor possui seu respectivo tópico DLT para mensagens não processáveis após 3 tentativas:

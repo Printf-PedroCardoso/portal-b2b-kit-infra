@@ -1,5 +1,5 @@
 # ==============================================================================
-# Módulo de Banco de Dados - PostgreSQL 16 RDS Multi-AZ - Requisito INF-06
+# Módulo de Banco de Dados - PostgreSQL 17 RDS Multi-AZ - Requisito INF-06
 # ==============================================================================
 
 # Grupo de Sub-redes do RDS (Distribuído em AZs distintas para Multi-AZ)
@@ -16,11 +16,11 @@ resource "aws_db_subnet_group" "this" {
   )
 }
 
-# Parameter Group customizado para PostgreSQL 16
+# Parameter Group customizado para PostgreSQL 17
 resource "aws_db_parameter_group" "this" {
-  name        = "${var.project_name}-${var.environment}-pg16-params"
-  family      = "postgres16"
-  description = "Parametros otimizados para PostgreSQL 16 Portal B2B"
+  name        = "${var.project_name}-${var.environment}-pg17-params"
+  family      = "postgres17"
+  description = "Parametros otimizados para PostgreSQL 17 Portal B2B"
 
   # Obriga uso de TLS para conexões de clientes (RNF-20)
   parameter {
@@ -36,13 +36,18 @@ resource "aws_db_parameter_group" "this" {
   }
 
   tags = var.tags
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Instância RDS PostgreSQL Multi-AZ (Primário + Standby síncrono em AZ oposta)
 resource "aws_db_instance" "this" {
   identifier                      = "${var.project_name}-${var.environment}-rds"
   engine                          = "postgres"
-  engine_version                  = "16"
+  engine_version                  = "17"
+  allow_major_version_upgrade     = true
   instance_class                  = var.db_instance_class
   multi_az                        = var.multi_az # INF-06: 2 servidores (primário + standby)
   publicly_accessible             = false        # INF-06: sem acesso público

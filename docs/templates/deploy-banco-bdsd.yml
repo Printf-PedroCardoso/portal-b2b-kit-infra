@@ -1,0 +1,211 @@
+# ==============================================================================
+# Template de Deploy Automatico de Banco de Dados (Portal B2B - RDS PostgreSQL 17)
+#
+# INSTRUCOES PARA A EQUIPE DE BANCO DE DADOS (zzMaverick/BDSD):
+# 1. Copie este arquivo para `.github/workflows/deploy-rds.yml` no repositorio BDSD.
+# 2. Confirme com a Equipe de Infraestrutura que os Secrets `AWS_ACCESS_KEY_ID`
+#    e `AWS_SECRET_ACCESS_KEY` estao configurados no repositorio.
+# 3. Crie novas alteracoes de schema sempre como novos arquivos numerados na
+#    pasta `migrations/` (ex.: `migrations/001_add_coluna_x.sql`).
+# 4. Todo push na branch `main` (ou execucao manual na aba Actions) valida o SQL
+#    em um PostgreSQL 17.6 limpo e aplica automaticamente no Amazon RDS!
+# ==============================================================================
+
+name: Deploy Banco de Dados (AWS RDS Integracao)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "01_estrutura.sql"
+      - "02_carga_perfis.sql"
+      - "migrations/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "01_estrutura.sql"
+      - "02_carga_perfis.sql"
+      - "migrations/**"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag ou commit SHA a aplicar (vazio = commit atual)"
+        required: false
+        default: ""
+
+concurrency:
+  group: deploy-rds-integracao
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2
+  ENVIRONMENT: integracao
+
+jobs:
+  validate-sql:
+    name: Validar SQL em PostgreSQL 17.6 (CI)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: portal_b2b
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d portal_b2b"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout do repositorio BDSD
+        uses: actions/checkout@v4
+
+      - name: Garantir cliente psql disponivel
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+
+      - name: Validar baseline (01_estrutura.sql e 02_carga_perfis.sql) e migrations/*.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: ci_test_password
+          PGDATABASE: portal_b2b
+        run: |
+          set -euo pipefail
+
+          echo "==> Testando 01_estrutura.sql..."
+          psql -X -v ON_ERROR_STOP=1 -f 01_estrutura.sql
+
+          echo "==> Testando 02_carga_perfis.sql..."
+          psql -X -v ON_ERROR_STOP=1 -f 02_carga_perfis.sql
+
+          if [[ -d migrations ]]; then
+            mapfile -t MIGRATION_FILES < <(find migrations -maxdepth 1 -type f -name '*.sql' | LC_ALL=C sort)
+            for f in "${MIGRATION_FILES[@]}"; do
+              echo "==> Testando ${f}..."
+              if grep -qiE '^[[:space:]]*BEGIN[[:space:]]*;' "${f}"; then
+                psql -X -v ON_ERROR_STOP=1 -f "${f}"
+              else
+                psql -X -v ON_ERROR_STOP=1 --single-transaction -f "${f}"
+              fi
+            done
+          else
+            echo "==> Pasta migrations/ ainda nao criada (somente baseline validado)."
+          fi
+
+          echo "==> Conferindo carga minima de perfis..."
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT nome, ativo FROM public.perfil ORDER BY nome;"
+
+  apply-rds:
+    name: Aplicar Migrations no Amazon RDS (via SSM em app1)
+    needs: validate-sql
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configurar credenciais AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Disparar runner de migrations na EC2 app1 via AWS SSM
+        env:
+          TARGET_REF: ${{ inputs.ref || github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Valida formato basico da ref para evitar injecao de comandos
+          if [[ ! "${TARGET_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "ERRO: Ref invalida: ${TARGET_REF}" >&2
+            exit 1
+          fi
+
+          echo "==> Disparando aws-migrate-rds.sh na app1 para ref: ${TARGET_REF}..."
+          COMMAND_ID=$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --targets \
+              "Key=tag:Ambiente,Values=${ENVIRONMENT}" \
+              "Key=tag:Role,Values=Application" \
+              "Key=tag:Node,Values=app1" \
+            --comment "RDS Migrate BDSD @ ${TARGET_REF} (GitHub Actions)" \
+            --parameters "commands=[\"/opt/portal-b2b/scripts/aws-migrate-rds.sh --ref ${TARGET_REF}\"]" \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "SSM Command ID: ${COMMAND_ID}"
+
+          # Aguarda conclusao na app1 (timeout ~5 min)
+          for i in $(seq 1 60); do
+            STATUSES=$(aws ssm list-command-invocations \
+              --command-id "${COMMAND_ID}" \
+              --query "CommandInvocations[].Status" \
+              --output text)
+
+            echo "[Tentativa ${i}/60] Status na app1: ${STATUSES:-Aguardando...}"
+
+            if [[ -n "${STATUSES}" ]] && ! echo "${STATUSES}" | grep -qE "Pending|InProgress|Delayed"; then
+              break
+            fi
+            sleep 5
+          done
+
+          INSTANCE_IDS=$(aws ssm list-command-invocations \
+            --command-id "${COMMAND_ID}" \
+            --query "CommandInvocations[].InstanceId" \
+            --output text)
+
+          if [[ -z "${INSTANCE_IDS}" ]]; then
+            echo "ERRO: Nenhuma instancia EC2 encontrada com tags Ambiente=${ENVIRONMENT}, Role=Application e Node=app1."
+            exit 1
+          fi
+
+          FAILED=0
+          for INSTANCE_ID in ${INSTANCE_IDS}; do
+            echo "=================================================================="
+            echo "RESULTADO NA INSTANCIA: ${INSTANCE_ID}"
+            echo "=================================================================="
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "${COMMAND_ID}" \
+              --instance-id "${INSTANCE_ID}" \
+              --query "Status" --output text)
+
+            echo "Status: ${STATUS}"
+            echo "--- STDOUT ---"
+            aws ssm get-command-invocation \
+              --command-id "${COMMAND_ID}" \
+              --instance-id "${INSTANCE_ID}" \
+              --query "StandardOutputContent" --output text
+
+            STDERR=$(aws ssm get-command-invocation \
+              --command-id "${COMMAND_ID}" \
+              --instance-id "${INSTANCE_ID}" \
+              --query "StandardErrorContent" --output text)
+            if [[ -n "${STDERR}" && "${STDERR}" != "None" ]]; then
+              echo "--- STDERR ---"
+              echo "${STDERR}"
+            fi
+
+            if [[ "${STATUS}" != "Success" ]]; then
+              FAILED=1
+            fi
+          done
+
+          if [[ "${FAILED}" -ne 0 ]]; then
+            echo "ERRO: Aplicacao das migrations no RDS falhou!"
+            exit 1
+          fi
+
+          echo "==> Migrations aplicadas no Amazon RDS com sucesso!"

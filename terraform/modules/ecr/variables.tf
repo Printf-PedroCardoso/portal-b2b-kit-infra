@@ -14,6 +14,7 @@ variable "repositories" {
   description = "Lista dos nomes de repositórios ECR a criar"
   default = [
     "gateway",
+    "frontends",
     "usuarios-service",
     "produtos-service",
     "fornecimentos-service",

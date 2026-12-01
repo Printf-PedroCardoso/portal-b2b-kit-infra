@@ -18,6 +18,7 @@ TAGS_FILE="${APP_DIR}/.env.tags"
 
 # Allowlist de servicos permitidos
 case "${SERVICE_NAME}" in
+  frontends)               TAG_VAR="TAG_FRONTENDS" ;;
   usuarios-service)        TAG_VAR="TAG_USUARIOS_SERVICE" ;;
   produtos-service)        TAG_VAR="TAG_PRODUTOS_SERVICE" ;;
   fornecimentos-service)   TAG_VAR="TAG_FORNECIMENTOS_SERVICE" ;;

@@ -77,9 +77,8 @@ services:
       - portal-net
 
   frontends:
-    build:
-      context: ./frontends
-    container_name: portal-b2b-frontends
+    image: ${ECR_REGISTRY}/portal-b2b/frontends:${TAG_FRONTENDS:-unconfigured}
+    container_name: frontends
     restart: unless-stopped
     logging:
       driver: awslogs

@@ -4,16 +4,41 @@ Aqui está o checklist completo para quando você for virar para Produção / En
 
   1. Reativar o RDS Multi-AZ (INF-06):
       • Em main.tf:78, troque multi_az = false para multi_az = true e rode terraform apply.
-  2. Reativar a app2 (Ativo-Ativo INF-04):
-      • Em schedule-stop-start.yml:30, troque ACTIVE_APP_NODES: app1 para ACTIVE_APP_NODES: app1,app2.
-      • Em terraform/envs/integracao/main.tf, troque start_app_ec2_instance_ids para module.compute_app.instance_ids (caso mantenha o scheduler EventBridge ativo) e rode terraform apply.
-      • Ligue a app2 (via Actions → Run workflow → start), conecte via SSM e atualize o kit + observabilidade:
-        - sudo git config --global --add safe.directory /opt/portal-b2b
-        - sudo git -C /opt/portal-b2b pull
-        - sudo /opt/portal-b2b/scripts/aws-setup-observability.sh app integracao us-east-2
-      • Dispare um redeploy dos microsserviços (ou copie /opt/portal-b2b/.env.tags da app1 para a app2 e rode:
-        sudo docker compose -f /opt/portal-b2b/docker-compose.aws.yml --env-file /opt/portal-b2b/.env --env-file /opt/portal-b2b/.env.tags up -d)
-        para subir gateway, frontends, adot-collector e os serviços com awslogs na app2.
+  2. Reativar a app2 (Ativo-Ativo INF-04 — passo a passo completo):
+      Passo 1 — Reativar nos agendamentos:
+        • Em .github/workflows/schedule-stop-start.yml (linha ~30), troque ACTIVE_APP_NODES: app1 para ACTIVE_APP_NODES: app1,app2.
+        • Em terraform/envs/integracao/main.tf, troque start_app_ec2_instance_ids para module.compute_app.instance_ids (caso mantenha o scheduler EventBridge ativo) e rode terraform apply.
+      Passo 2 — Ligar a app2 e confirmar conectividade SSM:
+        • Ligue a app2 (via GitHub Actions → Agendamento Stop/Start AWS → Run workflow → start, ou pelo Console AWS EC2).
+        • Aguarde ~1 min e rode localmente:
+          make aws-status
+          (Confirme que a app2 está `running` e com PingStatus `Online` no SSM.)
+      Passo 3 — Atualizar código, segredos (.env) e observabilidade na app2:
+        • Sincronize o repositório nas duas máquinas:
+          make aws-sync
+        • Conecte na app2 com `make aws-app2` e rode:
+          - sudo git config --global --add safe.directory /opt/portal-b2b
+          - sudo git -C /opt/portal-b2b pull --ff-only
+          - (Se o /opt/portal-b2b/.env estiver desatualizado/ausente, rode:)
+            sudo /opt/portal-b2b/scripts/aws-sync-env.sh <RDS_HOST> <MSG_PRIVATE_IP> <ECR_REGISTRY> us-east-2 integracao
+          - sudo /opt/portal-b2b/scripts/aws-setup-observability.sh app integracao us-east-2
+      Passo 4 — Igualar as versões das imagens Docker (.env.tags) entre app1 e app2:
+        • Verifique as tags ativas na app1:
+          ./scripts/aws-ops.sh exec app1 "cat /opt/portal-b2b/.env.tags"
+        • Copie esse conteúdo para /opt/portal-b2b/.env.tags na app2 (ou dispare um redeploy no GitHub Actions de cada microsserviço).
+      Passo 5 — Fazer login no ECR e subir todos os containers na app2:
+        • Na app2 (`make aws-app2`), execute:
+          - ECR_REGISTRY=$(grep '^ECR_REGISTRY=' /opt/portal-b2b/.env | cut -d= -f2-)
+          - aws ecr get-login-password --region us-east-2 | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          - cd /opt/portal-b2b && sudo docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags pull
+          - sudo docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build gateway frontends
+          - sudo docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d
+      Passo 6 — Validar funcionamento da app2:
+        • Localmente, rode:
+          - make aws-ps NODE=app2          (todos os containers Up / healthy)
+          - make aws-logs NODE=app2        (confirmar ausência de erros de conexão com RDS/Redpanda/Redis)
+        • No Console AWS → EC2 → Target Groups → portal-b2b-integracao-tg: confirmar que app1 e app2 estão ambos `healthy`.
+        • Nota: o deploy automático do banco (zzMaverick/BDSD) roda exclusivamente na app1 (`Node=app1`), então ativar a app2 não gera conflito nas migrations do RDS.
   3. Desativar o desligamento automático à meia-noite (se precisar 24/7 nos dias de avaliação):
       • Desabilite o workflow na aba Actions → Agendamento Stop/Start AWS → ... → Disable workflow.
 
@@ -28,7 +53,7 @@ Aqui está o checklist completo para quando você for virar para Produção / En
       • As novas EC2 de prod já nascem com amazon-cloudwatch-agent instalado via user_data (e a msg já nasce com portal-b2b-kafka-lag.timer e awslogs para o Redpanda). Apenas valide com `sudo systemctl status amazon-cloudwatch-agent` e (na msg) `sudo systemctl status portal-b2b-kafka-lag.timer`.
       • (Obs: se quiser usar o mesmo fluxo de CI/CD em prod, lembre-se de adicionar os outputs ecr_registry_url, ci_deployer_access_key_id e ci_deployer_secret_access_key em outputs.tf.)
   3. Bootstrap inicial em app1 e app2 de prod:
-      • Rodar git clone em /opt/portal-b2b, executar ./scripts/aws-sync-env.sh <RDS_PROD> <MSG_PROD_IP> <ECR_REGISTRY> us-east-2 prod, aplicar database/01-init.sql (com as senhas das roles do Secrets Manager de prod) e criar os 18 tópicos do Redpanda.
+      • Rodar git clone em /opt/portal-b2b, executar ./scripts/aws-sync-env.sh <RDS_PROD> <MSG_PROD_IP> <ECR_REGISTRY> us-east-2 prod, rodar ./scripts/aws-init-rds.sh na app1 (cria roles/senhas do Secrets Manager de prod, aplica o SQL oficial do zzMaverick/BDSD no RDS PostgreSQL 17 e libera permissões das 9 roles svc_*) e criar os 26 tópicos do Redpanda via ./scripts/init_topics.sh.
       • Subir adot-collector, gateway e frontends nas duas máquinas via:
         sudo docker compose -f /opt/portal-b2b/docker-compose.aws.yml --env-file /opt/portal-b2b/.env --env-file /opt/portal-b2b/.env.tags up -d.
   4. Apontar os deploys dos grupos para prod:
@@ -40,6 +65,7 @@ Aqui está o checklist completo para quando você for virar para Produção / En
   [ ] ALB Target Group: confirmar no Console AWS que app1 e app2 estão ambos healthy em /health/ready.
   [ ] Balanceamento ativo-ativo: chamar curl -kI https://<ALB_DNS>/health algumas vezes e conferir o header X-Served-By alternando entre app1 e app2.
   [ ] HTTP → HTTPS (RNF-16): confirmar que curl -I http://<ALB_DNS>/ retorna 301 Moved Permanently para https://.
+  [ ] Banco de Dados (PostgreSQL 17 + zzMaverick/BDSD): confirmar no RDS via `make aws-status` (versão 17.x e Multi-AZ `True`) e conferir que `public.schema_migrations` contém o baseline + migrations do `BDSD` e as 9 roles `svc_*` conectam via TLS.
   [ ] Banco e Mensageria: confirmar que todos os 9 microsserviços respondem 200 OK em /health/ready (banco + Redpanda conectados).
   [ ] Alertas (SNS / Budgets): abrir todos os e-mails configurados em alert_email e additional_alert_emails (ex.: pcardosomatta@gmail.com) e clicar no link de confirmação do AWS SNS (sem confirmar, nenhum alerta de orçamento ou CloudWatch chega).
   [ ] Logs centralizados e correlação (RNF-29, RNF-36, RF-15, RNF-27): no CloudWatch Logs Insights (`/aws/ec2/portal-b2b/<env>/apps`), filtrar por um `correlationId` real e confirmar logs JSON de ≥ 3 serviços, sem dados sensíveis, com retenção de 30 dias e criptografia KMS.

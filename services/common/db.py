@@ -10,15 +10,18 @@ logger = setup_logger("db-pool-manager")
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = int(os.getenv("DB_PORT", "5432"))
 DB_NAME = os.getenv("DB_NAME", "portal_b2b")
-DB_USER = os.getenv("DB_USER", "portal_admin")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "postgres_master_dev_pass")
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_POOL_MIN = int(os.getenv("DB_POOL_MIN", "1"))
-DB_POOL_MAX = int(os.getenv("DB_POOL_MAX", "5")) # RNF-10: Limite estrito de 5 conexões por instância de serviço
+DB_POOL_MAX = int(os.getenv("DB_POOL_MAX", "5")) # RNF-10: Limite estrito de 5 conexÃµes por instÃ¢ncia de serviÃ§o
 
 _connection_pool: Optional[pool.SimpleConnectionPool] = None
 
 def get_db_pool() -> Optional[pool.SimpleConnectionPool]:
     global _connection_pool
+    if not DB_USER or not DB_PASSWORD:
+        logger.error("DB_USER e DB_PASSWORD devem estar configurados.")
+        return None
     if _connection_pool is None:
         try:
             _connection_pool = pool.SimpleConnectionPool(

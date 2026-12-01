@@ -23,3 +23,6 @@ venv/
 *.tfplan
 crash.log
 .bin/
+
+# Backups locais
+*.bak

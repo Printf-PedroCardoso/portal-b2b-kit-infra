@@ -27,7 +27,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 
 ---
 
-## 2. Matriz dos 26 Tópicos Oficiais (CT-E08, CT-E09)
+## 2. Matriz dos 27 Tópicos Oficiais (CT-E08, CT-E09)
 
 ### 2.1 Tópicos de Negócio (1 a 15)
 
@@ -41,8 +41,8 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 6 | `demanda_recorrente_gerada` | `demanda-service` | `mercado-service` | `demandaRecorrenteId` |
 | 7 | `modo_negociacao_definido` | `mercado-service` | `negociacao-service` | `negociacaoId` |
 | 8 | `leilao_iniciado` | `mercado-service` | `negociacao-service` | `negociacaoId` |
-| 9 | `lance_realizado` | `negociacao-service` | `mercado-service` | `negociacaoId` |
-| 10 | `negociacao_fechada` | `negociacao-service` | `pedidos-service` | `negociacaoId` |
+| 9 | `lance_realizado` | `negociacao-service` | — (nenhum serviço na v1) | `negociacaoId` |
+| 10 | `negociacao_fechada` | `negociacao-service` | `pedidos-service`, `mercado-service` | `negociacaoId` |
 | 11 | `pedido_criado` | `pedidos-service` | `logistica-service`, `fornecimentos-service` | `pedidoId` |
 | 12 | `pedido_atualizado` | `pedidos-service` | `logistica-service`, `transportadoras-service`, `fornecimentos-service` | `pedidoId` |
 | 13 | `solicitacao_frete_criada` | `logistica-service` | `transportadoras-service`, `pedidos-service` | `solicitacaoFreteId` |
@@ -74,6 +74,12 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 24 | `produto_excluido` | `produtos-service` | `fornecimentos-service`, `demanda-service` | `produtoId` |
 | 25 | `fornecimento_atualizado` | `fornecimentos-service` | `mercado-service` | `fornecimentoId` |
 | 26 | `reserva_estoque_recusada` | `fornecimentos-service` | `pedidos-service` | `pedidoId` |
+
+### 2.5 Tópicos de Compra, Demanda e Mercado (27, issue #9)
+
+| # | Nome do Tópico | Serviço Dono (Produtor) | Serviços Consumidores | Chave de Partição (`aggregateId`) |
+|---|---|---|---|---|
+| 27 | `demanda_cancelada` | `demanda-service` | `mercado-service` | `demandaId` |
 
 ### Tópicos de Falha / Dead Letter (CT-E06)
 Cada serviço consumidor possui seu respectivo tópico DLT para mensagens não processáveis após 3 tentativas:

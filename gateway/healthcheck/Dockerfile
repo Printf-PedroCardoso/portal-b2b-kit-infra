@@ -2,15 +2,18 @@
 # Dockerfile do Agregador de Health Check Profundo (RNF-05, SW-01, R12)
 # Multi-stage, usuário não-root, versão fixa, sem dependências externas.
 # ==============================================================================
-FROM python:3.12.7-slim AS builder
+FROM python:3.12-slim AS builder
 WORKDIR /build
 COPY app.py /build/app.py
 RUN python3 -m py_compile /build/app.py
 
-FROM python:3.12.7-slim AS runner
+FROM python:3.12-slim AS runner
 WORKDIR /app
 
-RUN groupadd -g 1000 appuser && \
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 1000 appuser && \
     useradd -u 1000 -g appuser -s /bin/sh -m appuser
 
 COPY --from=builder --chown=appuser:appuser /build/app.py /app/app.py

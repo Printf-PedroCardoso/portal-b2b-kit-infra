@@ -3,7 +3,7 @@
 # Estágio 1 gera certificados TLS locais autoassinados (sem manter openssl na
 # imagem final); Estágio 2 executa Nginx como usuário não-root (nginx).
 # ==============================================================================
-FROM alpine:3.20.3 AS certgen
+FROM alpine:3.24 AS certgen
 
 RUN apk add --no-cache openssl && \
     mkdir -p /certs && \
@@ -12,9 +12,10 @@ RUN apk add --no-cache openssl && \
       -out /certs/selfsigned.crt \
       -subj "/CN=localhost/O=Portal B2B PoC"
 
-FROM nginx:1.26.2-alpine AS runner
+FROM nginx:1.30-alpine AS runner
 
-RUN mkdir -p /etc/nginx/certs /etc/nginx/upstreams && \
+RUN apk upgrade --no-cache && \
+    mkdir -p /etc/nginx/certs /etc/nginx/upstreams && \
     touch /var/run/nginx.pid && \
     chown -R nginx:nginx /var/run/nginx.pid /var/cache/nginx /var/log/nginx /etc/nginx
 

@@ -19,6 +19,7 @@ set -euo pipefail
 
 APP_DIR="/opt/portal-b2b"
 ENV_FILE="${APP_DIR}/.env"
+ADMIN_ENV_FILE="${APP_DIR}/.env.admin"
 MIGRATE_SCRIPT="${APP_DIR}/scripts/aws-migrate-rds.sh"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
@@ -27,7 +28,14 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 fi
 
 get_env() {
-  grep -E "^${1}=" "${ENV_FILE}" | head -n1 | cut -d'=' -f2-
+  local val=""
+  if [[ -f "${ADMIN_ENV_FILE}" ]]; then
+    val=$(grep -E "^${1}=" "${ADMIN_ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
+  fi
+  if [[ -z "${val}" ]]; then
+    val=$(grep -E "^${1}=" "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
+  fi
+  printf '%s' "${val}"
 }
 
 RDS_HOST=$(get_env "RDS_HOST")

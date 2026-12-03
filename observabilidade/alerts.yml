@@ -3,20 +3,30 @@ groups:
     rules:
       # RNF-35: Alerta automático "serviço fora > 30 s"
       - alert: ServicoForaDoAr
-        expr: up == 0
+        expr: up{job=~"microsservicos-app1|microsservicos-app2|redpanda-brokers"} == 0
         for: 30s
         labels:
           severity: critical
         annotations:
-          summary: "Instância de microsserviço fora do ar"
-          description: "O serviço {{ $labels.instance }} está inacessível há mais de 30 segundos (RNF-35)."
+          summary: "Instância de serviço ou broker fora do ar"
+          description: "O alvo {{ $labels.instance }} ({{ $labels.job }}) está inacessível há mais de 30 segundos (RNF-35)."
 
       # RNF-33: Consumer lag > 1000 por 2 min
       - alert: KafkaConsumerLagAlto
-        expr: kafka_consumer_lag > 1000
+        expr: sum by (consumergroup) (kafka_consumergroup_lag) > 1000
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "Consumer Lag elevado no Redpanda"
-          description: "O consumidor {{ $labels.group }} está defasado em mais de 1000 eventos por 2 minutos (RNF-33)."
+          description: "O grupo consumidor {{ $labels.consumergroup }} está com lag acima de 1000 eventos por mais de 2 minutos (RNF-33)."
+
+      # RNF-34 / RNF-10: Conexões elevadas no PostgreSQL (> 80 de 100)
+      - alert: PostgresConexoesElevadas
+        expr: sum(pg_stat_database_numbackends) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Conexões ativas no PostgreSQL próximas do limite"
+          description: "Número total de conexões ativas no PostgreSQL excedeu 80 por 2 minutos (RNF-10, RNF-34)."

@@ -1,7 +1,13 @@
 # ==============================================================================
 # Docker Compose para Ambiente AWS (EC2 app1 e app2)
 # Utiliza RDS PostgreSQL, EC2 de Mensageria (Redpanda + Redis), imagens no ECR,
-# CloudWatch Logs (awslogs) e ADOT Collector (X-Ray + CloudWatch EMF).
+# Health Check Profundo (health-aggregator), CloudWatch Logs (awslogs) e
+# ADOT Collector (X-Ray + CloudWatch EMF).
+#
+# Topologia Redpanda 2+1 (producao/HA - RFI-07, RNF-04, RNF-42):
+#   Para ativar o broker local rp-0 (app1) / rp-1 (app2) formando quorum de 3
+#   brokers com rp-2 (msg), defina COMPOSE_PROFILES=redpanda-cluster no .env
+#   (mantido desligado em integracao por economia enquanto app2 estiver parada).
 # ==============================================================================
 
 networks:
@@ -9,12 +15,17 @@ networks:
     driver: bridge
     name: portal-net
 
+volumes:
+  redpanda_node_data:
+
 x-awslogs-options: &awslogs-options
   awslogs-region: ${AWS_REGION:-us-east-2}
   awslogs-group: /aws/ec2/portal-b2b/${ENVIRONMENT:-integracao}/apps
   awslogs-create-group: "false"
 
 x-common-env: &common-env
+  APP_VERSION: ${APP_VERSION:-1.0.0}
+  NODE_NAME: ${NODE_NAME:-app1}
   DB_HOST: ${RDS_HOST}
   DB_PORT: ${DB_PORT:-5432}
   DB_NAME: ${DB_NAME:-portal_b2b}
@@ -22,8 +33,12 @@ x-common-env: &common-env
   DB_SSLMODE: require
   DB_POOL_MIN: "1"
   DB_POOL_MAX: "5"
-  KAFKA_BOOTSTRAP_SERVERS: ${MSG_PRIVATE_IP}:19092
-  SCHEMA_REGISTRY_URL: http://${MSG_PRIVATE_IP}:18081
+  KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-${MSG_PRIVATE_IP}:19092}
+  SCHEMA_REGISTRY_URL: ${SCHEMA_REGISTRY_URL:-http://${MSG_PRIVATE_IP}:18081}
+  KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
+  KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-256}
+  KAFKA_SASL_USERNAME: ${REDPANDA_SUPERUSER:-admin}
+  KAFKA_SASL_PASSWORD: ${REDPANDA_SUPERUSER_PASSWORD:-}
   REDIS_HOST: ${MSG_PRIVATE_IP}
   REDIS_PORT: ${REDIS_PORT:-6379}
   REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -34,7 +49,60 @@ x-common-env: &common-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://adot-collector:4318
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
 
+x-svc-healthcheck: &svc-healthcheck
+  test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$PORT/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:$$PORT/health >/dev/null 2>&1 || python3 -c \"import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT', '8101') + '/health', timeout=2)\" || exit 1"]
+  interval: 15s
+  timeout: 5s
+  retries: 3
+  start_period: 20s
+
 services:
+  # ----------------------------------------------------------------------------
+  # Broker Redpanda co-hospedado (rp-0 em app1 / rp-1 em app2) — Topologia 2+1
+  # Ativado com COMPOSE_PROFILES=redpanda-cluster na virada para HA/producao.
+  # ----------------------------------------------------------------------------
+  redpanda-node:
+    profiles: ["redpanda-cluster"]
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.8
+    container_name: portal-b2b-redpanda-node
+    restart: unless-stopped
+    mem_limit: 1024m
+    ports:
+      - "19092:19092"
+      - "33145:33145"
+    command:
+      - redpanda
+      - start
+      - --node-id=${REDPANDA_NODE_ID:-0}
+      - --seeds=${MSG_PRIVATE_IP}:33145
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://${NODE_PRIVATE_IP:-127.0.0.1}:9092,external://${NODE_PRIVATE_IP:-127.0.0.1}:19092
+      - --rpc-addr=0.0.0.0:33145
+      - --advertise-rpc-addr=${NODE_PRIVATE_IP:-127.0.0.1}:33145
+      - --mode=dev-container
+      - --smp=1
+      - --memory=768M
+      - --set=redpanda.enable_sasl=${REDPANDA_ENABLE_SASL:-true}
+      - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
+    volumes:
+      - redpanda_node_data:/var/lib/redpanda/data
+      - /opt/portal-b2b/certs/redpanda:/etc/redpanda/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9644/v1/status/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-us-east-2}
+        awslogs-group: /aws/ec2/portal-b2b/${ENVIRONMENT:-integracao}/redpanda
+        awslogs-create-group: "false"
+        tag: "redpanda-${NODE_NAME:-app1}/{{.ID}}"
+    networks:
+      - portal-net
+
   # ----------------------------------------------------------------------------
   # Coletor de Observabilidade ADOT (Traces -> AWS X-Ray | /metrics -> CW EMF)
   # ----------------------------------------------------------------------------
@@ -58,16 +126,53 @@ services:
       - portal-net
 
   # ----------------------------------------------------------------------------
+  # Agregador de Health Check Profundo para o ALB Target Group (INF-03, RNF-05)
+  # Em integracao com deploy parcial, HEALTH_STRICT_MODE pode ficar false;
+  # em producao/entrega final DEVE ser true (verifica RDS + Redpanda + 9 servicos).
+  # ----------------------------------------------------------------------------
+  health-aggregator:
+    build:
+      context: ./gateway/healthcheck
+      dockerfile: Dockerfile
+    image: portal-b2b/health-aggregator:1.0.0
+    container_name: portal-b2b-health-aggregator
+    restart: unless-stopped
+    mem_limit: 96m
+    environment:
+      NODE_NAME: ${NODE_NAME:-app1}
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+      HEALTH_MODE: single
+      HEALTH_STRICT_MODE: ${HEALTH_STRICT_MODE:-false}
+      DB_HOST: ${RDS_HOST}
+      DB_PORT: ${DB_PORT:-5432}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-${MSG_PRIVATE_IP}:19092}
+    logging:
+      driver: awslogs
+      options:
+        <<: *awslogs-options
+        tag: "health-aggregator/{{.ID}}"
+    networks:
+      - portal-net
+
+  # ----------------------------------------------------------------------------
   # Borda Local da EC2 (Recebe trafego do ALB na porta 8080)
   # ----------------------------------------------------------------------------
   gateway:
     image: nginx:1.26-alpine
     container_name: portal-b2b-gateway
+    hostname: ${NODE_NAME:-app1}
     restart: unless-stopped
     ports:
       - "8080:8080"
     volumes:
       - ./gateway/nginx.aws.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - health-aggregator
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/live >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     logging:
       driver: awslogs
       options:
@@ -80,6 +185,11 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/frontends:${TAG_FRONTENDS:-unconfigured}
     container_name: frontends
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     logging:
       driver: awslogs
       options:
@@ -104,6 +214,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_USUARIOS}
       DB_SCHEMA: usuarios
       DATABASE_URL: postgresql://svc_usuarios:${DB_PASS_SVC_USUARIOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -125,6 +236,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_PRODUTOS}
       DB_SCHEMA: produtos
       DATABASE_URL: postgresql://svc_produtos:${DB_PASS_SVC_PRODUTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -146,6 +258,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_FORNECIMENTOS}
       DB_SCHEMA: fornecimentos
       DATABASE_URL: postgresql://svc_fornecimentos:${DB_PASS_SVC_FORNECIMENTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -167,6 +280,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_DEMANDA}
       DB_SCHEMA: demanda
       DATABASE_URL: postgresql://svc_demanda:${DB_PASS_SVC_DEMANDA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -188,6 +302,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_MERCADO}
       DB_SCHEMA: mercado
       DATABASE_URL: postgresql://svc_mercado:${DB_PASS_SVC_MERCADO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -209,6 +324,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_NEGOCIACAO}
       DB_SCHEMA: negociacao
       DATABASE_URL: postgresql://svc_negociacao:${DB_PASS_SVC_NEGOCIACAO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -230,6 +346,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_PEDIDOS}
       DB_SCHEMA: pedidos
       DATABASE_URL: postgresql://svc_pedidos:${DB_PASS_SVC_PEDIDOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -251,6 +368,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_LOGISTICA}
       DB_SCHEMA: logistica
       DATABASE_URL: postgresql://svc_logistica:${DB_PASS_SVC_LOGISTICA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:
@@ -272,6 +390,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_TRANSPORTADORAS}
       DB_SCHEMA: transportadoras
       DATABASE_URL: postgresql://svc_transportadoras:${DB_PASS_SVC_TRANSPORTADORAS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+    healthcheck: *svc-healthcheck
     logging:
       driver: awslogs
       options:

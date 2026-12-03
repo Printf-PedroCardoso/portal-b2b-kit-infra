@@ -27,6 +27,36 @@ variable "jwt_secret_key" {
   sensitive   = true
 }
 
+variable "enable_rds_rotation" {
+  type        = bool
+  description = "Habilita rotação automática <= 90 dias das credenciais do RDS via AWS Secrets Manager (RNF-25)"
+  default     = false
+}
+
+variable "rds_rotation_days" {
+  type        = number
+  description = "Intervalo em dias para rotação automática de credenciais do RDS (RNF-25: <= 90 dias)"
+  default     = 90
+}
+
+variable "rds_host" {
+  type        = string
+  description = "Host/endpoint do RDS PostgreSQL (sem porta) para metadados de rotação"
+  default     = ""
+}
+
+variable "rotation_subnet_ids" {
+  type        = list(string)
+  description = "Sub-redes privadas onde a Lambda de rotação do RDS executa"
+  default     = []
+}
+
+variable "rotation_security_group_ids" {
+  type        = list(string)
+  description = "Security Groups associados à Lambda de rotação do RDS (ex: app_sg)"
+  default     = []
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags padronizadas"

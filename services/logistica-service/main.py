@@ -10,6 +10,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from common.logger import setup_logger, correlation_id_ctx
 from common.errors import ProblemException, problem_exception_handler
 from common.telemetry import setup_telemetry
+from common.health import register_health_and_version
 from common.events import publish_event
 from common.audit import record_audit
 from common.idempotency import get_idempotent_response, save_idempotent_response
@@ -28,6 +29,7 @@ app = FastAPI(
 
 app.add_exception_handler(ProblemException, problem_exception_handler)
 setup_telemetry(app, SERVICE_NAME)
+register_health_and_version(app, SERVICE_NAME)
 
 db_solicitacoes = {}
 db_cotacoes = {}
@@ -63,11 +65,6 @@ async def health():
 @app.get("/health/live")
 async def health_live():
     return {"status": "UP"}
-
-@app.get("/health/ready")
-async def health_ready():
-    return {"status": "READY", "service": SERVICE_NAME}
-
 
 @app.post("/api/v1/logistica/solicitacoes", status_code=status.HTTP_201_CREATED)
 async def criar_solicitacao_frete(dto: SolicitacaoFreteCreate):

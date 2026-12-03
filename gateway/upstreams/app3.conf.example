@@ -1,0 +1,74 @@
+# Exemplo de configuração de 3 instâncias ativo-ativo (app1 + app2 + app3) sem alterar código (RNF-14).
+# Uso: docker compose -f docker-compose.yml -f docker-compose.app3.yml up -d
+
+upstream usuarios_backend {
+    server app1-usuarios:8101 max_fails=3 fail_timeout=15s;
+    server app2-usuarios:8101 max_fails=3 fail_timeout=15s;
+    server app3-usuarios:8101 max_fails=3 fail_timeout=15s;
+    keepalive 32;
+}
+
+upstream produtos_backend {
+    server app1-produtos:8102 max_fails=3 fail_timeout=15s;
+    server app2-produtos:8102 max_fails=3 fail_timeout=15s;
+    server app3-produtos:8102 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream fornecimentos_backend {
+    server app1-fornecimentos:8103 max_fails=3 fail_timeout=15s;
+    server app2-fornecimentos:8103 max_fails=3 fail_timeout=15s;
+    server app3-fornecimentos:8103 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream demanda_backend {
+    server app1-demanda:8104 max_fails=3 fail_timeout=15s;
+    server app2-demanda:8104 max_fails=3 fail_timeout=15s;
+    server app3-demanda:8104 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream mercado_backend {
+    server app1-mercado:8105 max_fails=3 fail_timeout=15s;
+    server app2-mercado:8105 max_fails=3 fail_timeout=15s;
+    server app3-mercado:8105 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream negociacao_backend {
+    server app1-negociacao:8106 max_fails=3 fail_timeout=15s;
+    server app2-negociacao:8106 max_fails=3 fail_timeout=15s;
+    server app3-negociacao:8106 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream pedidos_backend {
+    server app1-pedidos:8107 max_fails=3 fail_timeout=15s;
+    server app2-pedidos:8107 max_fails=3 fail_timeout=15s;
+    server app3-pedidos:8107 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream logistica_backend {
+    server app1-logistica:8108 max_fails=3 fail_timeout=15s;
+    server app2-logistica:8108 max_fails=3 fail_timeout=15s;
+    server app3-logistica:8108 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream transportadoras_backend {
+    server app1-transportadoras:8109 max_fails=3 fail_timeout=15s;
+    server app2-transportadoras:8109 max_fails=3 fail_timeout=15s;
+    server app3-transportadoras:8109 max_fails=3 fail_timeout=15s;
+    keepalive 16;
+}
+
+upstream frontends_backend {
+    server frontends:80;
+    keepalive 16;
+}
+
+upstream health_aggregator_backend {
+    server health-aggregator:8089;
+}

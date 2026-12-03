@@ -43,9 +43,9 @@ jobs:
               "set -eu",
               "cd /opt/portal-b2b",
               "git pull --ff-only",
-              "chmod +x scripts/aws-*.sh",
-              "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build gateway frontends",
-              "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps gateway frontends"
+              "chmod +x scripts/*.sh",
+              "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build health-aggregator gateway frontends",
+              "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway frontends"
             ]' \
             --query "Command.CommandId" \
             --output text)

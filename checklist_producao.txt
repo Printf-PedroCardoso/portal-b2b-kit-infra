@@ -1,77 +1,151 @@
-Aqui está o checklist completo para quando você for virar para Produção / Entrega Final:
-  ──────
-  ### Cenário A — Se for usar o ambiente atual (integracao) como ambiente final
+================================================================================
+CHECKLIST COMPLETO DE TRANSIÇÃO PARA PRODUÇÃO / ENTREGA FINAL (100% INFRA)
+Portal B2B Distribuído — Equipe de Infraestrutura
+================================================================================
 
-  1. Reativar o RDS Multi-AZ (INF-06):
-      • Em main.tf:78, troque multi_az = false para multi_az = true e rode terraform apply.
-  2. Reativar a app2 (Ativo-Ativo INF-04 — passo a passo completo):
-      Passo 1 — Reativar nos agendamentos:
-        • Em .github/workflows/schedule-stop-start.yml (linha ~30), troque ACTIVE_APP_NODES: app1 para ACTIVE_APP_NODES: app1,app2.
-        • Em terraform/envs/integracao/main.tf, troque start_app_ec2_instance_ids para module.compute_app.instance_ids (caso mantenha o scheduler EventBridge ativo) e rode terraform apply.
-      Passo 2 — Ligar a app2 e confirmar conectividade SSM:
-        • Ligue a app2 (via GitHub Actions → Agendamento Stop/Start AWS → Run workflow → start, ou pelo Console AWS EC2).
-        • Aguarde ~1 min e rode localmente:
-          make aws-status
-          (Confirme que a app2 está `running` e com PingStatus `Online` no SSM.)
-      Passo 3 — Atualizar código, segredos (.env) e observabilidade na app2:
-        • Sincronize o repositório nas duas máquinas:
-          make aws-sync
-        • Conecte na app2 com `make aws-app2` e rode:
-          - sudo git config --global --add safe.directory /opt/portal-b2b
-          - sudo git -C /opt/portal-b2b pull --ff-only
-          - (Se o /opt/portal-b2b/.env estiver desatualizado/ausente, rode:)
-            sudo /opt/portal-b2b/scripts/aws-sync-env.sh <RDS_HOST> <MSG_PRIVATE_IP> <ECR_REGISTRY> us-east-2 integracao
-          - sudo /opt/portal-b2b/scripts/aws-setup-observability.sh app integracao us-east-2
-      Passo 4 — Igualar as versões das imagens Docker (.env.tags) entre app1 e app2:
-        • Verifique as tags ativas na app1:
-          ./scripts/aws-ops.sh exec app1 "cat /opt/portal-b2b/.env.tags"
-        • Copie esse conteúdo para /opt/portal-b2b/.env.tags na app2 (ou dispare um redeploy no GitHub Actions de cada microsserviço).
-      Passo 5 — Fazer login no ECR e subir todos os containers na app2:
-        • Na app2 (`make aws-app2`), execute:
-          - ECR_REGISTRY=$(grep '^ECR_REGISTRY=' /opt/portal-b2b/.env | cut -d= -f2-)
-          - aws ecr get-login-password --region us-east-2 | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
-          - cd /opt/portal-b2b && sudo docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags pull
-          - sudo docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build gateway frontends
-          - sudo docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d
-      Passo 6 — Validar funcionamento da app2:
-        • Localmente, rode:
-          - make aws-ps NODE=app2          (todos os containers Up / healthy)
-          - make aws-logs NODE=app2        (confirmar ausência de erros de conexão com RDS/Redpanda/Redis)
-        • No Console AWS → EC2 → Target Groups → portal-b2b-integracao-tg: confirmar que app1 e app2 estão ambos `healthy`.
-        • Nota: o deploy automático do banco (zzMaverick/BDSD) roda exclusivamente na app1 (`Node=app1`), então ativar a app2 não gera conflito nas migrations do RDS.
-  3. Desativar o desligamento automático à meia-noite (se precisar 24/7 nos dias de avaliação):
-      • Desabilite o workflow na aba Actions → Agendamento Stop/Start AWS → ... → Disable workflow.
+Durante o desenvolvimento em `integracao`, alguns recursos ficam deliberadamente
+desligados ou em modo econômico para preservar créditos AWS:
+  - RDS `multi_az = false`
+  - Rotação automática RDS `enable_rds_rotation = false`
+  - Instância `app2` parada no agendador (`ACTIVE_APP_NODES=app1`)
+  - Redpanda em nó único (`rp-2` na EC2 `msg`, sem `redpanda-cluster` em app1/app2)
+  - `HEALTH_STRICT_MODE=false` (enquanto nem todos os 9 serviços estão no ar)
+  - State Terraform local (`backend.tf` opcional até virada)
 
-  ──────
-  ### Cenário B — Se for subir o ambiente dedicado terraform/envs/prod
+Ao executar o roteiro abaixo (Cenário A ou Cenário B), a infraestrutura passa a
+atender 100% dos requisitos de sua jurisdição formal (ver docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md).
 
-  1. Preparar variáveis e estado:
-      • Crie terraform/envs/prod/terraform.tfvars (a partir do .example) com senhas novas e fortes (diferentes de integracao), alert_email real, additional_alert_emails (ex.: ["pcardosomatta@gmail.com"]) e domain_name.
-      • (Recomendado) Ative o backend remoto S3 (backend.tf.example → backend.tf).
-  2. Provisionar a infra de prod:
-      • Rode terraform init && terraform plan && terraform apply em terraform/envs/prod — ele já sobe por padrão com app1 + app2 (t3.large), RDS Multi-AZ com exportação de logs PostgreSQL, deletion_protection = true, skip_final_snapshot = false, CloudWatch Dashboard e alarmes (unhealthy_hosts, rds_high_connections, kafka_consumer_lag).
-      • As novas EC2 de prod já nascem com amazon-cloudwatch-agent instalado via user_data (e a msg já nasce com portal-b2b-kafka-lag.timer e awslogs para o Redpanda). Apenas valide com `sudo systemctl status amazon-cloudwatch-agent` e (na msg) `sudo systemctl status portal-b2b-kafka-lag.timer`.
-      • (Obs: se quiser usar o mesmo fluxo de CI/CD em prod, lembre-se de adicionar os outputs ecr_registry_url, ci_deployer_access_key_id e ci_deployer_secret_access_key em outputs.tf.)
-  3. Bootstrap inicial em app1 e app2 de prod:
-      • Rodar git clone em /opt/portal-b2b, executar ./scripts/aws-sync-env.sh <RDS_PROD> <MSG_PROD_IP> <ECR_REGISTRY> us-east-2 prod, rodar ./scripts/aws-init-rds.sh na app1 (cria roles/senhas do Secrets Manager de prod, aplica o SQL oficial do zzMaverick/BDSD no RDS PostgreSQL 17 e libera permissões das 9 roles svc_*) e criar os 26 tópicos do Redpanda via ./scripts/init_topics.sh.
-      • Subir adot-collector, gateway e frontends nas duas máquinas via:
-        sudo docker compose -f /opt/portal-b2b/docker-compose.aws.yml --env-file /opt/portal-b2b/.env --env-file /opt/portal-b2b/.env.tags up -d.
-  4. Apontar os deploys dos grupos para prod:
-      • Atualizar nos workflows o ENVIRONMENT: prod e cadastrar os Secrets do ci_deployer de prod (ou usar GitHub Environments separados para integracao e prod).
+--------------------------------------------------------------------------------
+CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega Final
+--------------------------------------------------------------------------------
 
-  ──────
-  ### Checklist final de validação (antes da apresentação / testes do Grupo de QA)
+1. ATIVAR BACKEND REMOTO S3 + DYNAMODB LOCK (INF-11, RES-10)
+   • Execute localmente (1 única vez):
+       ./scripts/aws-bootstrap-tfstate.sh integracao us-east-2
+       cp terraform/envs/integracao/backend.tf.example terraform/envs/integracao/backend.tf
+       cd terraform/envs/integracao && terraform init -migrate-state
 
-  [ ] ALB Target Group: confirmar no Console AWS que app1 e app2 estão ambos healthy em /health/ready.
-  [ ] Balanceamento ativo-ativo: chamar curl -kI https://<ALB_DNS>/health algumas vezes e conferir o header X-Served-By alternando entre app1 e app2.
-  [ ] HTTP → HTTPS (RNF-16): confirmar que curl -I http://<ALB_DNS>/ retorna 301 Moved Permanently para https://.
-  [ ] Banco de Dados (PostgreSQL 17 + zzMaverick/BDSD): confirmar no RDS via `make aws-status` (versão 17.x e Multi-AZ `True`) e conferir que `public.schema_migrations` contém o baseline + migrations do `BDSD` e as 9 roles `svc_*` conectam via TLS.
-  [ ] Banco e Mensageria: confirmar que todos os 9 microsserviços respondem 200 OK em /health/ready (banco + Redpanda conectados).
-  [ ] Alertas (SNS / Budgets): abrir todos os e-mails configurados em alert_email e additional_alert_emails (ex.: pcardosomatta@gmail.com) e clicar no link de confirmação do AWS SNS (sem confirmar, nenhum alerta de orçamento ou CloudWatch chega).
-  [ ] Logs centralizados e correlação (RNF-29, RNF-36, RF-15, RNF-27): no CloudWatch Logs Insights (`/aws/ec2/portal-b2b/<env>/apps`), filtrar por um `correlationId` real e confirmar logs JSON de ≥ 3 serviços, sem dados sensíveis, com retenção de 30 dias e criptografia KMS.
-  [ ] Dashboard de Observabilidade (RNF-30, RNF-33, RNF-34): abrir `portal-b2b-<env>-observability` no CloudWatch Dashboards e confirmar CPU/Memória/Disco/Rede de app1, app2 e msg, métricas do ALB, métricas do RDS e ConsumerLag do Redpanda.
-  [ ] Métricas de Aplicação (RNF-31): confirmar `GET /metrics` real nos serviços (sem mock) e métricas `http_requests_total` e `http_request_duration_seconds` no namespace `PortalB2B/<env>`.
-  [ ] Tracing Distribuído no AWS X-Ray (RNF-32): abrir CloudWatch → X-Ray traces → Service map e confirmar o grafo distribuído cobrindo ≥ 3 serviços (HTTP + Kafka via `traceparent`).
-  [ ] Alarmes ativos (RNF-35): confirmar `unhealthy-hosts-alarm`, `rds-high-connections-alarm` e `kafka-consumer-lag-alarm` em estado OK (opcional: testar parando `gateway` na app1 e validar disparo em ≤ 30s no SNS).
-  [ ] HTTPS sem aviso de certificado (opcional): se tiverem domínio próprio no Route 53, passar route53_zone_id e certificate_arn (ACM) no módulo alb.
-  [ ] Pós-entrega (muito importante!): após a nota/apresentação, lembre-se de rodar terraform destroy para zerar os gastos (em prod, antes do destroy, mude deletion_protection = false e skip_final_snapshot = true em main.tf:79-80).
+2. REATIVAR HA NO TERRAFORM (INF-02, INF-04, INF-06, RNF-04, RNF-25)
+   • Em `terraform/envs/integracao/main.tf`:
+       - Linha ~64: troque `enable_rds_rotation = false` para `enable_rds_rotation = true` (RNF-25: rotação <= 90 dias)
+       - Linha ~83: troque `multi_az = false` para `multi_az = true` (INF-06: RDS Multi-AZ primário + standby)
+       - Linha ~182: troque `start_app_ec2_instance_ids` para `module.compute_app.instance_ids` (INF-04: app1 + app2)
+   • (Opcional, para HTTPS sem aviso de certificado — INF-03):
+       - Informe `route53_zone_id` e `certificate_arn` em `terraform/envs/integracao/terraform.tfvars`.
+   • Aplique o Terraform:
+       cd terraform/envs/integracao && terraform plan && terraform apply
+     (Isso também aplica a porta Raft RPC 33145 entre app_sg e msg_sg para o Redpanda 2+1.)
+
+3. REATIVAR A INSTÂNCIA `app2` (ATIVO-ATIVO — INF-04, RFI-02, RNF-04)
+   • Em `.github/workflows/schedule-stop-start.yml`:
+       - Troque `ACTIVE_APP_NODES: app1` para `ACTIVE_APP_NODES: app1,app2`.
+   • Ligue a `app2` (via GitHub Actions -> Controle Manual Stop/Start AWS -> start, ou Console EC2).
+   • Aguarde ~1 min e valide SSM online:
+       make aws-status
+   • Sincronize o código, segredos segregados (.env + .env.admin) e observabilidade em `app1` e `app2`:
+       make aws-sync
+       # Em app1 e app2 (via make aws-app1 e make aws-app2):
+       sudo /opt/portal-b2b/scripts/aws-sync-env.sh <RDS_HOST> <MSG_PRIVATE_IP> <ECR_REGISTRY> us-east-2 integracao
+       sudo /opt/portal-b2b/scripts/aws-setup-observability.sh app integracao us-east-2
+       # Na EC2 msg (via make aws-msg):
+       sudo /opt/portal-b2b/scripts/aws-setup-observability.sh msg integracao us-east-2
+   • Iguale as tags de imagens (`.env.tags`) entre `app1` e `app2`:
+       ./scripts/aws-ops.sh exec app1 "cat /opt/portal-b2b/.env.tags"
+       # Copie para /opt/portal-b2b/.env.tags na app2 (ou rode workflow de cada serviço com o novo template rolling update).
+
+4. ATIVAR CLUSTER REDPANDA 3 NÓS (TOPOLOGIA 2+1) + TLS + SASL/SCRAM-SHA-256
+   (RFI-07, RNF-04, RNF-11, RNF-20, RNF-42, RNF-43, CT-E07, CT-E09, CA-04, CA-05)
+   • Importante: confirme previamente com as equipes de domínio que seus clientes Kafka já suportam
+     múltiplos brokers (`KAFKA_BOOTSTRAP_SERVERS`) e `SASL_SSL` / `SCRAM-SHA-256`.
+   • Passo 4.1 — Na EC2 `msg` (`make aws-msg`):
+       sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh msg <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
+   • Passo 4.2 — Copie os certificados gerados (`/opt/portal-b2b/certs/redpanda/{ca.crt,node.crt,node.key}`)
+     da EC2 `msg` para `/opt/portal-b2b/certs/redpanda/` em `app1` e `app2` (mesma CA para todo o cluster).
+   • Passo 4.3 — Em `app1` e `app2`:
+       sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app1 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
+       sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app2 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
+   • Passo 4.4 — Crie/ajuste os 26 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
+     DLTs 14d e Schema Registry BACKWARD (a partir da `app1` ou `msg`):
+       KAFKA_REPLICATION_FACTOR=3 MIN_INSYNC_REPLICAS=2 /opt/portal-b2b/scripts/init_topics.sh
+   • Passo 4.5 — Valide o quórum de 3 brokers e ISR=3:
+       rpk cluster info --brokers <MSG_IP>:19092 --tls-enabled --tls-truststore /opt/portal-b2b/certs/redpanda/ca.crt \
+         --user admin --password '<SENHA_SECRETS_MANAGER>' --sasl-mechanism SCRAM-SHA-256
+
+5. ATIVAR HEALTH CHECK PROFUNDO ESTRITO E SUBIR TODOS OS CONTAINERS (RNF-05, INF-03, RFI-03)
+   • Em `app1` e `app2`, garanta `HEALTH_STRICT_MODE=true` em `/opt/portal-b2b/.env`:
+       sudo sed -i 's|^HEALTH_STRICT_MODE=.*|HEALTH_STRICT_MODE=true|' /opt/portal-b2b/.env
+   • Faça login no ECR e suba a stack completa em `app1` e `app2`:
+       ECR_REGISTRY=$(grep '^ECR_REGISTRY=' /opt/portal-b2b/.env | cut -d= -f2-)
+       aws ecr get-login-password --region us-east-2 | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
+       cd /opt/portal-b2b
+       sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags pull
+       sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d --build health-aggregator gateway frontends
+       sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d
+
+6. SUBIR FERRAMENTAS ADMINISTRATIVAS PROTEGIDAS VIA SSM PORT FORWARDING (RNF-21, RFI-13.1, RFI-13.2)
+   • Na `app1` (escuta exclusivamente em 127.0.0.1 com login obrigatório):
+       cd /opt/portal-b2b
+       sudo docker compose -f docker-compose.admin.aws.yml --env-file .env --env-file .env.admin up -d
+   • Acesso seguro pela máquina do operador via SSM (sem abrir portas públicas):
+       aws ssm start-session --target <APP1_INSTANCE_ID> \
+         --document-name AWS-StartPortForwardingSession \
+         --parameters '{"portNumber":["5050"],"localPortNumber":["5050"]}'   # PgAdmin
+       # Repita com 8090 (Kafka UI) ou 3001 (Uptime Kuma) quando necessário.
+
+7. DESATIVAR DESLIGAMENTO AUTOMÁTICO NOS DIAS DE AVALIAÇÃO / 24x7 (RNF-01)
+   • Desabilite o agendador de stop à meia-noite (EventBridge Scheduler ou GitHub Actions -> Disable workflow).
+
+--------------------------------------------------------------------------------
+CENÁRIO B — Provisionar o ambiente dedicado `terraform/envs/prod` (ou `hml`)
+--------------------------------------------------------------------------------
+
+1. BACKEND REMOTO E VARIÁVEIS (INF-11, RES-10)
+   • Crie bucket S3 + tabela DynamoDB de lock:
+       ./scripts/aws-bootstrap-tfstate.sh prod us-east-2
+       cp terraform/envs/prod/backend.tf.example terraform/envs/prod/backend.tf
+   • Crie `terraform/envs/prod/terraform.tfvars` (a partir do `.example`) com:
+       - senhas novas e fortes (diferentes de `integracao`),
+       - `alert_email` e `additional_alert_emails` reais,
+       - `domain_name`, e opcionalmente `route53_zone_id` + `certificate_arn` (ACM).
+
+2. PROVISIONAR A INFRAESTRUTURA DE PROD (já nasce 100% HA + Rotação RDS)
+   • Execute:
+       cd terraform/envs/prod && terraform init && terraform plan && terraform apply
+   • Por padrão, `prod` (e `hml`) já provisionam:
+       - 2 EC2 `t3.large` ativo-ativo (`app1` e `app2`) + 1 EC2 `t3.large` (`msg`) com porta Raft 33145
+       - RDS PostgreSQL 17 Multi-AZ, `deletion_protection = true`, `skip_final_snapshot = false`, backup 7d
+       - Rotação automática de credenciais RDS <= 90 dias (`enable_rds_rotation = true` — RNF-25)
+       - ALB HTTPS/301 + WAF (Common + Known Bad Inputs) + CloudWatch Dashboard + Alarmes SNS + Budgets 80%
+       - Outputs completos de CI/CD (`ecr_registry_url`, `ci_deployer_access_key_id`, `ci_deployer_secret_access_key`)
+
+3. BOOTSTRAP EM `app1`, `app2` E `msg` DE PROD
+   • Clone `/opt/portal-b2b` em `app1`, `app2` e `msg`.
+   • Execute `aws-sync-env.sh` em `app1` e `app2` (`HEALTH_STRICT_MODE=true` automático em `prod`/`hml` e `.env.admin` segregado).
+   • Execute `aws-init-rds.sh` na `app1` (cria roles/senhas e aplica baseline + migrations do `zzMaverick/BDSD`).
+   • Execute o Passo 4 do Cenário A (`aws-setup-redpanda-cluster.sh` + `init_topics.sh`) para formar o cluster 2+1 TLS/SASL.
+   • Suba `docker-compose.aws.yml --profile redpanda-cluster` em `app1` e `app2` e `docker-compose.admin.aws.yml` na `app1`.
+   • Configure nos repositórios dos grupos os Secrets do `ci_deployer` de `prod` e `ENVIRONMENT: prod` no workflow rolling update.
+
+--------------------------------------------------------------------------------
+CHECKLIST FINAL DE VALIDAÇÃO (100% DOS REQUISITOS DE INFRAESTRUTURA)
+--------------------------------------------------------------------------------
+
+[ ] INF-01 / INF-02 / INF-07 / INF-08: VPC Multi-AZ, SGs sem porta 22 e sem 0.0.0.0/0 interno, SSM online em app1/app2/msg.
+[ ] INF-03 / RNF-16: `curl -I http://<ALB_DNS>/` retorna `301 Moved Permanently` para `https://`; HTTPS usa TLS >= 1.2; WAF ativo (RNF-22).
+[ ] INF-04 / RFI-02: `curl -kI https://<ALB_DNS>/health` alterna `X-Served-By` entre `app1` e `app2` (>= 30% cada em 40 reqs).
+[ ] INF-03 / RNF-05 / CA-01: ALB Target Group mostra `app1` e `app2` `healthy` em `/health/ready` profundo (HEALTH_STRICT_MODE=true); parar 1 serviço na `app1` gera `503` em `/health/ready` e retira `app1` em <= 15 s (RNF-02) com 0 erros 5xx (RFI-03, RNF-03, CA-03).
+[ ] RFI-04 / RFI-05 / CA-02: Todos os 9 prefixos `/api/v1/*` retornam `X-Service-Name` correto; 7 subcaminhos de front-end retornam HTTP 200.
+[ ] RNF-23: Rate limiting (100 req/s por IP real com burst 50) retorna HTTP 429 ao exceder limite.
+[ ] INF-06 / RNF-25: `make aws-status` confirma RDS Multi-AZ `True`, criptografado, backup 7d e rotação <= 90d ativa no Secrets Manager.
+[ ] RFI-07 / RNF-04 / RNF-20 / RNF-42 / RNF-43 / CT-E07 / CA-04 / CA-05: `rpk cluster info` mostra 3 brokers (`rp-0`, `rp-1`, `rp-2`), conexão sem TLS recusada, todos os tópicos com RF=3, ISR=3, `min.insync.replicas=2`, `max.message.bytes=262144`, retenção 7d/14d e Schema Registry em `BACKWARD`.
+[ ] RFI-09.1 / RNF-19 / CA-07: `/opt/portal-b2b/.env` NÃO contém `DB_ADMIN_*` (segregado em `.env.admin`); `gitleaks` sem achados no repositório.
+[ ] RNF-21 / CA-08: Ferramentas admin (PgAdmin 5050, Kafka UI 8090, Uptime Kuma 3001) exigem login e só respondem via SSM port forwarding em `127.0.0.1`.
+[ ] RNF-26 / INF-09 / RFI-15 / CA-13: ECR com `scan_on_push=true` e `IMMUTABLE`; Trivy 0 CRITICAL no CI; rolling update `app1 -> app2` sem 5xx.
+[ ] INF-10 / RNF-35: Todos os e-mails de `alert_email` e `additional_alert_emails` confirmados no AWS SNS / Budgets (alerta 80% de US$ 500 e alarmes `unhealthy-hosts`, `rds-high-connections`, `kafka-consumer-lag`).
+[ ] RNF-29 / RNF-30 / RNF-31 / RNF-32 / RNF-33 / RNF-34 / RNF-36:
+    - CloudWatch Logs Insights (`/aws/ec2/portal-b2b/<env>/apps`, retenção 30d KMS) correlaciona `correlationId` em >= 3 serviços;
+    - Dashboard `portal-b2b-<env>-observability` exibe CPU/Memória/Disco/Rede de app1/app2/msg, ALB, RDS e ConsumerLag;
+    - Métricas `http_requests_total` e `http_request_duration_seconds` presentes em `PortalB2B/<env>`;
+    - AWS X-Ray Service Map exibe grafo distribuído cobrindo >= 3 serviços.
+[ ] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) documentado com timestamps e líderes nominais (D-13) preenchidos em `docs/arquitetura-aws.md`.
+[ ] PÓS-ENTREGA (IMPORTANTE!): Após a apresentação/avaliação, execute `terraform destroy` para zerar custos (em `prod`, antes do destroy, troque `deletion_protection = false` e `skip_final_snapshot = true`).

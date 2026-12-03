@@ -1,15 +1,43 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 27 Tópicos Oficiais no Redpanda (CT-E09, RNF-43)
+# Script de Inicialização dos 26 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
+# Atende a: CT-E09 (15 tópicos oficiais + extensões documentadas, 3 partições),
+#           RFI-07 (replicação 3), RNF-42 (min.insync.replicas=2),
+#           RNF-43 (retenção 7d / DLT 14d), RNF-11 (max.message.bytes=262144),
+#           RNF-20 (suporte a TLS + SASL/SCRAM-SHA-256), CT-E07 (BACKWARD).
 # ==============================================================================
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+# Carrega variáveis locais se .env existir e variáveis ainda não estiverem definidas
+if [[ -f "${REPO_ROOT}/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "${REPO_ROOT}/.env" | sed 's/\r$//')
+  set +a
+fi
+
 BROKERS="${KAFKA_BOOTSTRAP_SERVERS:-localhost:19092}"
-PARTITIONS=3 # CT-E09: 3 partições
-REPLICATION="${KAFKA_REPLICATION_FACTOR:-3}" # RFI-07: fator de replicação 3
+SCHEMA_REGISTRY="${SCHEMA_REGISTRY_URL:-http://localhost:18081}"
+PARTITIONS="${KAFKA_PARTITIONS:-3}"                 # CT-E09: 3 partições
+REPLICATION="${KAFKA_REPLICATION_FACTOR:-3}"        # RFI-07: fator de replicação 3
+MIN_ISR="${MIN_INSYNC_REPLICAS:-2}"                 # RNF-42: min.insync.replicas=2
+MAX_MSG_BYTES="${KAFKA_MAX_MESSAGE_BYTES:-262144}"  # RNF-11: evento <= 256 KB
+SECURITY_PROTOCOL="${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}"
+RP_USER="${REDPANDA_SUPERUSER:-admin}"
+RP_PASS="${REDPANDA_SUPERUSER_PASSWORD:-}"
+RP_CA_LOCAL="${KAFKA_SSL_CAFILE:-${REPO_ROOT}/certs/redpanda/ca.crt}"
+
+# Quando executado em single-broker (ex: AWS integracao em modo economia), ajusta ISR automaticamente
+if (( REPLICATION < 2 )); then
+  MIN_ISR=1
+fi
 
 TOPICS=(
+  # 15 Tópicos oficiais de negócio (CT-E09)
   "empresa_cadastrada"
   "produto_cadastrado"
   "fornecimento_criado"
@@ -39,8 +67,6 @@ TOPICS=(
   "produto_excluido"
   "fornecimento_atualizado"
   "reserva_estoque_recusada"
-  # Tópicos de Compra, Demanda e Mercado (issue #9)
-  "demanda_cancelada"
 )
 
 DLT_TOPICS=(
@@ -55,44 +81,106 @@ DLT_TOPICS=(
   "transportadoras.dlt"
 )
 
-echo "==> Inicializando ${#TOPICS[@]} topicos oficiais no cluster Redpanda ($BROKERS)..."
+# Monta flags de autenticação/TLS conforme SECURITY_PROTOCOL (RNF-20)
+build_rpk_auth_flags() {
+  local ca_path="$1"
+  local -a flags=()
+  if [[ "${SECURITY_PROTOCOL}" == "SASL_SSL" || "${SECURITY_PROTOCOL}" == "SSL" ]]; then
+    flags+=(--tls-enabled)
+    if [[ -n "${ca_path}" ]]; then
+      flags+=(--tls-truststore "${ca_path}")
+    fi
+  fi
+  if [[ "${SECURITY_PROTOCOL}" == "SASL_SSL" || "${SECURITY_PROTOCOL}" == "SASL_PLAINTEXT" ]]; then
+    if [[ -n "${RP_PASS}" ]]; then
+      flags+=(--user "${RP_USER}" --password "${RP_PASS}" --sasl-mechanism SCRAM-SHA-256)
+    fi
+  fi
+  if (( ${#flags[@]} > 0 )); then
+    printf '%s\n' "${flags[@]}"
+  fi
+}
 
+run_rpk() {
+  local -a extra_flags=()
+  if command -v rpk &> /dev/null && ! docker ps 2>/dev/null | grep -q portal-b2b-rp-0; then
+    mapfile -t extra_flags < <(build_rpk_auth_flags "${RP_CA_LOCAL}")
+    rpk "$@" --brokers "${BROKERS}" ${extra_flags[@]+"${extra_flags[@]}"}
+  elif command -v docker &> /dev/null && docker ps 2>/dev/null | grep -q portal-b2b-rp-0; then
+    mapfile -t extra_flags < <(build_rpk_auth_flags "/etc/redpanda/certs/ca.crt")
+    docker exec portal-b2b-rp-0 rpk "$@" --brokers "rp-0:9092,rp-1:9092,rp-2:9092" ${extra_flags[@]+"${extra_flags[@]}"}
+  elif command -v docker &> /dev/null && docker ps 2>/dev/null | grep -qE 'redpanda'; then
+    local cname
+    cname=$(docker ps --format '{{.Names}}' | grep -E 'redpanda' | head -n1)
+    mapfile -t extra_flags < <(build_rpk_auth_flags "/etc/redpanda/certs/ca.crt")
+    docker exec "${cname}" rpk "$@" --brokers "${BROKERS}" ${extra_flags[@]+"${extra_flags[@]}"}
+  else
+    echo "    [AVISO] rpk não encontrado localmente e nenhum container Redpanda ativo." >&2
+    return 1
+  fi
+}
+
+# 1. Garante usuário SCRAM-SHA-256 quando SASL estiver habilitado (RNF-20)
+if [[ "${SECURITY_PROTOCOL}" == "SASL_SSL" || "${SECURITY_PROTOCOL}" == "SASL_PLAINTEXT" ]]; then
+  if [[ -n "${RP_PASS}" ]]; then
+    echo "==> Garantindo usuário SASL/SCRAM-SHA-256 '${RP_USER}' no Redpanda (RNF-20)..."
+    if command -v docker &> /dev/null && docker ps 2>/dev/null | grep -q portal-b2b-rp-0; then
+      docker exec portal-b2b-rp-0 rpk security user create "${RP_USER}" \
+        --password "${RP_PASS}" \
+        --mechanism scram-sha-256 \
+        --api-urls http://127.0.0.1:9644 2>/dev/null || true
+    elif command -v rpk &> /dev/null; then
+      rpk security user create "${RP_USER}" \
+        --password "${RP_PASS}" \
+        --mechanism scram-sha-256 \
+        --api-urls http://127.0.0.1:9644 2>/dev/null || true
+    fi
+  fi
+fi
+
+# 2. Cria/ajusta os 26 tópicos oficiais (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
+echo "==> Inicializando ${#TOPICS[@]} tópicos oficiais no Redpanda (partições=${PARTITIONS}, réplicas=${REPLICATION}, min.isr=${MIN_ISR}, retenção=7d, max.bytes=${MAX_MSG_BYTES})..."
 for topic in "${TOPICS[@]}"; do
-  echo "--> Criando topico: $topic (particoes=$PARTITIONS, replicacao=$REPLICATION, retencao=7d)"
-  if command -v rpk &> /dev/null; then
-    rpk topic create "$topic" \
-      --brokers "$BROKERS" \
-      --partitions "$PARTITIONS" \
-      --replicas "$REPLICATION" \
-      --topic-config retention.ms=604800000 || true # RNF-43: 7 dias
-  elif command -v docker &> /dev/null && docker ps 2>/dev/null | grep -q portal-b2b-rp-0; then
-    docker exec portal-b2b-rp-0 rpk topic create "$topic" \
-      --brokers rp-0:9092 \
-      --partitions "$PARTITIONS" \
-      --replicas "$REPLICATION" \
-      --topic-config retention.ms=604800000 || true
-  else
-    echo "    [AVISO] rpk não encontrado localmente e container rp-0 inativo. Execute 'make infra-up' primeiro."
-  fi
+  echo "--> Tópico: ${topic}"
+  run_rpk topic create "${topic}" \
+    --partitions "${PARTITIONS}" \
+    --replicas "${REPLICATION}" \
+    --topic-config "retention.ms=604800000" \
+    --topic-config "min.insync.replicas=${MIN_ISR}" \
+    --topic-config "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || \
+  run_rpk topic alter-config "${topic}" \
+    --set "retention.ms=604800000" \
+    --set "min.insync.replicas=${MIN_ISR}" \
+    --set "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || true
 done
 
-echo "==> Inicializando topicos DLT de servicos (retencao=14d)..."
+# 3. Cria/ajusta os 9 tópicos DLT (retenção 14d, RNF-43)
+echo "==> Inicializando ${#DLT_TOPICS[@]} tópicos DLT (retenção=14d)..."
 for dlt in "${DLT_TOPICS[@]}"; do
-  if command -v rpk &> /dev/null; then
-    rpk topic create "$dlt" \
-      --brokers "$BROKERS" \
-      --partitions 1 \
-      --replicas "$REPLICATION" \
-      --topic-config retention.ms=1209600000 || true # DLT: 14 dias
-  elif command -v docker &> /dev/null && docker ps 2>/dev/null | grep -q portal-b2b-rp-0; then
-    docker exec portal-b2b-rp-0 rpk topic create "$dlt" \
-      --brokers rp-0:9092 \
-      --partitions 1 \
-      --replicas "$REPLICATION" \
-      --topic-config retention.ms=1209600000 || true
-  else
-    echo "    [AVISO] DLT $dlt pendente de container ativo."
-  fi
+  run_rpk topic create "${dlt}" \
+    --partitions 1 \
+    --replicas "${REPLICATION}" \
+    --topic-config "retention.ms=1209600000" \
+    --topic-config "min.insync.replicas=${MIN_ISR}" \
+    --topic-config "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || \
+  run_rpk topic alter-config "${dlt}" \
+    --set "retention.ms=1209600000" \
+    --set "min.insync.replicas=${MIN_ISR}" \
+    --set "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || true
 done
 
-echo "==> Todos os ${#TOPICS[@]} topicos oficiais e DLTs criados com sucesso!"
+# 4. Configura política global BACKWARD no Schema Registry (CT-E07)
+echo "==> Configurando política global de compatibilidade BACKWARD no Schema Registry (${SCHEMA_REGISTRY})..."
+SR_ENDPOINT="${SCHEMA_REGISTRY}"
+if [[ "${SR_ENDPOINT}" == *"rp-0:"* ]] && ! getent hosts rp-0 >/dev/null 2>&1; then
+  SR_ENDPOINT="http://127.0.0.1:18081"
+fi
+if command -v curl &> /dev/null; then
+  curl -fsS -X PUT "${SR_ENDPOINT}/config" \
+    -H "Content-Type: application/vnd.schemaregistry.v1+json" \
+    -d '{"compatibility":"BACKWARD"}' >/dev/null && \
+    echo "    Schema Registry configurado com compatibility=BACKWARD (CT-E07)." || \
+    echo "    [AVISO] Não foi possível contatar o Schema Registry em ${SR_ENDPOINT}."
+fi
+
+echo "==> Tópicos, DLTs e Schema Registry inicializados com sucesso!"

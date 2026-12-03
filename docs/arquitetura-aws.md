@@ -442,15 +442,30 @@ flowchart TD
      ```bash
      rpk cluster info --brokers localhost:19092
      ```
-   - Executar o job de criação e verificação dos **18 tópicos oficiais** (15 de negócio + 3 de governança do Identity-Service) com fator de replicação 3 e particionamento configurado, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
+   - Executar o job de criação e verificação dos **26 tópicos oficiais** (15 de negócio de `CT-E09` + 11 extensões documentadas em `CONTRACTS.md`) com fator de replicação 3, `min.insync.replicas=2`, `max.message.bytes=262144`, Schema Registry em modo `BACKWARD` e TLS + SASL/SCRAM-SHA-256 via `scripts/aws-setup-redpanda-cluster.sh` e `scripts/init_topics.sh`, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
 5. **Deploy das Aplicações e Migrações:**
-   - Executar os jobs de migração com a role `portal_ddl` para assegurar que todos os 9 schemas estejam íntegros.
-   - Inicializar os containers de aplicação via `scripts/deploy.sh`.
-   - Validar `/health/live` e `/health/ready` em cada um dos 9 microsserviços.
+   - Executar os jobs de migração do repositório `zzMaverick/BDSD` via `scripts/aws-init-rds.sh` / `scripts/aws-migrate-rds.sh`.
+   - Inicializar os containers de aplicação via `scripts/deploy.sh` (PoC local) ou `docker-compose.aws.yml --profile redpanda-cluster` + CI/CD rolling update (`app1` → `app2`, `RFI-15`).
+   - Validar `/health/live`, `/health/ready` (agregador profundo verificando RDS, Redpanda e os 9 serviços — `RNF-05`) e `/version`.
 6. **Reativação do Tráfego:**
    - Reconectar o ALB ao Target Group.
-   - Validar que o health check do ALB em `/health/ready` retorne HTTP 200 para ambas as instâncias.
+   - Validar que o health check profundo do ALB em `/health/ready` retorne HTTP 200 para `app1` e `app2`.
 7. **Encerramento:** O líder de Infraestrutura declara o incidente encerrado após 15 minutos de operação contínua sem erros 5xx.
+
+#### Responsáveis por Declaração/Encerramento de Incidentes (`RNF-41`, `D-13`):
+
+| Escopo de Incidente | Equipe Responsável | Responsável Nominal / Plantão |
+|---|---|---|
+| Declaração/encerramento geral, rede AWS, EC2, ALB, Redpanda, observabilidade | **Infraestrutura** | Pedro Cardoso da Mata (titular) / Antoniel Brito Andrade / Flaelisnanda Dacio |
+| PostgreSQL RDS, schemas, roles, migrações e restauração | **Banco de Dados** | *(Líder nominal a preencher pela equipe de BD — D-13)* |
+| Identidade, JWT, RBAC e LGPD | **Autenticação (Equipe A)** | *(Líder nominal a preencher pela Equipe A — D-13)* |
+| Contratos de eventos e APIs de domínio | **Equipes Produtoras** | *(Líder nominal por equipe produtora — D-13)* |
+
+#### Registro Formal de Decisões e Desvios Técnicos (`R6`, Seção 14):
+- **Região AWS `us-east-2` vs `us-east-1` (`RES-02`):** adotada `us-east-2` (Ohio) por restrição de SCP da conta AWS acadêmica, preservando a mesma tabela de preços de `us-east-1` e o orçamento de US$ 500/mês.
+- **PostgreSQL 17 vs 16 (`INF-06`, `RES-08`):** atualizado para PostgreSQL 17 (RDS e local) em comum acordo com o Grupo de Banco de Dados para paridade com `zzMaverick/BDSD`.
+- **26 Tópicos no Redpanda vs 15 (`CT-E09`):** os 15 tópicos oficiais de negócio permanecem integralmente criados com 3 partições e RF=3, acrescidos de 11 tópicos operacionais solicitados pelas equipes (issues #2, #5 e #8), todos documentados em `CONTRACTS.md`.
+- **Demarcação de Jurisdição da Infraestrutura:** formalizada em [`docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`](JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md) e na Seção 4.3 de [`docs/03-REQUISITOS-PORTAL-B2B-v1.0.md`](03-REQUISITOS-PORTAL-B2B-v1.0.md).
 
 ---
 

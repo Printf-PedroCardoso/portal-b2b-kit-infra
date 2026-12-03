@@ -51,3 +51,15 @@ variable "ami_id" {
   description = "ID explícito da AMI Ubuntu 22.04 LTS (opcional; se vazio, busca via SSM Parameter Store)"
   default     = ""
 }
+
+variable "route53_zone_id" {
+  type        = string
+  description = "ID da Hosted Zone no Amazon Route 53 (opcional — INF-03)"
+  default     = ""
+}
+
+variable "certificate_arn" {
+  type        = string
+  description = "ARN do certificado ACM validado (opcional; se vazio gera autoassinado no ACM — INF-03)"
+  default     = ""
+}

@@ -26,6 +26,7 @@ set -euo pipefail
 
 APP_DIR="/opt/portal-b2b"
 ENV_FILE="${APP_DIR}/.env"
+ADMIN_ENV_FILE="${APP_DIR}/.env.admin"
 PERMISSIONS_SQL="${APP_DIR}/database/permissions/01_roles_e_permissoes.sql"
 LOCK_FILE="/tmp/portal-b2b-rds-migrate.lock"
 
@@ -73,9 +74,16 @@ if [[ ! -f "${ENV_FILE}" ]]; then
   exit 1
 fi
 
-# Le variaveis de /opt/portal-b2b/.env sem usar `source` (seguro com caracteres especiais em senhas)
+# Le variaveis de /opt/portal-b2b/.env.admin (segregado, RFI-09.1) com fallback para .env
 get_env() {
-  grep -E "^${1}=" "${ENV_FILE}" | head -n1 | cut -d'=' -f2-
+  local val=""
+  if [[ -f "${ADMIN_ENV_FILE}" ]]; then
+    val=$(grep -E "^${1}=" "${ADMIN_ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
+  fi
+  if [[ -z "${val}" ]]; then
+    val=$(grep -E "^${1}=" "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
+  fi
+  printf '%s' "${val}"
 }
 
 RDS_HOST=$(get_env "RDS_HOST")

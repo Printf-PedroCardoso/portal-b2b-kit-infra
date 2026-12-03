@@ -1,13 +1,13 @@
-# REQUISITOS — Portal B2B Distribuído (Microsserviços + Kafka/Redpanda) — v1.0
+# REQUISITOS — Portal B2B Distribuído (Microsserviços + Kafka/Redpanda) — v1.1
 
 ## 0. Metadados
 
 | Campo | Valor |
 |---|---|
 | Projeto | Portal B2B Distribuído |
-| Versão | 1.0 |
-| Data | 2026-10-20 |
-| Status | APROVADO PARA A PoC E PARA O EXPERIMENTO. Pendências da seção 11 respondidas; os itens "Bloqueante p/ produção = Sim" não impedem a PoC, apenas a entrada em produção |
+| Versão | 1.1 |
+| Data | 2026-12-03 |
+| Status | APROVADO PARA A PoC E PARA O EXPERIMENTO. Pendências da seção 11 respondidas; demarcação formal de jurisdição entre equipes consolidada na seção 4.3 (ver `docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`); os itens "Bloqueante p/ produção = Sim" não impedem a PoC, apenas a entrada em produção |
 | Documentos-fonte | (1) Documento de requisitos e análise crítica da infraestrutura (GCP); (2) Diagrama "Arquitetura do Portal B2B Distribuído — Microsserviços + Kafka (Event-Driven)"; (3) Lista de equipes do projeto; (4) Respostas das equipes às pendências da v0.9 |
 | Autor(es) | Coordenação do projeto (consolidação das respostas das equipes) |
 | Revisor(es) | Grupo de Teste e Equipe de Infraestrutura (a confirmar) |
@@ -149,22 +149,23 @@ flowchart LR
 
 ### 4.3 Equipes e propriedade
 
-| Equipe | Integrantes | Dona de | Requisitos principais |
+| Equipe | Integrantes | Dona de | Requisitos sob sua jurisdição |
 |---|---|---|---|
-| Fornecimento e Produtos | 4 | `produtos-service`, `fornecimentos-service`; conteúdo de domínio dos front-ends `/produtos/` e `/fornecimentos/`; tópicos `produto_cadastrado`, `fornecimento_criado`, `estoque_atualizado` | RF-03, RF-04 |
-| Compra e Demanda | 5 | `demanda-service`; conteúdo de domínio do front-end `/demanda/`; tópicos `demanda_criada`, `demanda_recorrente_gerada` | RF-05.1, RF-05.2 |
-| Mercado, Negociação/Leilão e Pedidos | 3 | `mercado-service`, `negociacao-service`, `pedidos-service`; front-ends `/negociacao/` e `/pedidos/`; tópicos `modo_negociacao_definido`, `leilao_iniciado`, `lance_realizado`, `negociacao_fechada`, `pedido_criado`, `pedido_atualizado` | RF-06 a RF-10, CT-A06 |
-| Logística/Transporte | 5 | `logistica-service`, `transportadoras-service`; front-end `/logistica/`; tópicos `solicitacao_frete_criada`, `cotacao_recebida`, `frete_selecionado` | RF-11.1, RF-11.2, RF-12 |
-| Autenticação (Equipe A) | 4 | `usuarios-service`; front-end `/usuarios/`; tópico `empresa_cadastrada`; emissão e validação de JWT (biblioteca compartilhada) | RF-01, RF-02.1, RF-02.2, RNF-17, RNF-18, RNF-27 |
-| Banco de Dados | 5 | Servidores `pg-primary` e `pg-replica`, schemas, roles, migrações, backup e restauração | RFI-08, RFI-08.1, RFI-08.2, RFI-09.1 a RFI-09.3, SW-06, RNF-10, RNF-38 a RNF-40 |
-| Infraestrutura | 3 | Gateway, `app1`/`app2`, Redpanda, Terraform, observabilidade, deploy | RFI-01 a RFI-07, RFI-10 a RFI-16, INF-01 a INF-12, RNF-02 a RNF-05, RNF-16, RNF-19 a RNF-22, RNF-29 a RNF-37, RNF-41 a RNF-43 |
-| Teste | 8 | Suíte de testes independente, medição de C, C_AWS e C_CA, relatório de resultados | RFI-12, seções 12 e 13 |
-| UX/UI | 2 | Diretrizes de design dos 7 front-ends | RF-13, SW-08 |
+| Fornecimento e Produtos | 4 | `produtos-service`, `fornecimentos-service`; conteúdo de domínio dos front-ends `/produtos/` e `/fornecimentos/`; tópicos `produto_cadastrado`, `fornecimento_criado`, `estoque_atualizado` | RF-03, RF-04; comuns de serviço: RF-14 a RF-18, SW-01 a SW-05, SW-07, RNF-08, RNF-10 a RNF-13, RNF-15, RNF-20 (cliente), RNF-26/28 (imagem própria), RNF-31/32 (instrumentação), RNF-42 (produtor), CT-A01 a CT-A05, CT-A07 (5 s), CT-A08, CT-E01 a CT-E08 |
+| Compra e Demanda | 5 | `demanda-service`; conteúdo de domínio do front-end `/demanda/`; tópicos `demanda_criada`, `demanda_recorrente_gerada` | RF-05.1, RF-05.2; mesmos requisitos comuns de serviço listados acima |
+| Mercado, Negociação/Leilão e Pedidos | 3 | `mercado-service`, `negociacao-service`, `pedidos-service`; front-ends `/negociacao/` e `/pedidos/`; tópicos `modo_negociacao_definido`, `leilao_iniciado`, `lance_realizado`, `negociacao_fechada`, `pedido_criado`, `pedido_atualizado` | RF-06 a RF-10, CT-A06, RNF-24 (auditoria de pedidos); mesmos requisitos comuns de serviço listados acima |
+| Logística/Transporte | 5 | `logistica-service`, `transportadoras-service`; front-end `/logistica/`; tópicos `solicitacao_frete_criada`, `cotacao_recebida`, `frete_selecionado` | RF-11.1, RF-11.2, RF-12, CT-A06 (frete), RNF-24 (auditoria de frete); mesmos requisitos comuns de serviço listados acima |
+| Autenticação (Equipe A) | 4 | `usuarios-service`; front-end `/usuarios/`; tópico `empresa_cadastrada`; emissão e validação de JWT (biblioteca compartilhada) | RF-01, RF-02.1, RF-02.2, RNF-17, RNF-18, RNF-24 (auditoria de acesso), RNF-27 (LGPD); mesmos requisitos comuns de serviço listados acima |
+| Banco de Dados | 5 | Servidores `pg-primary` e `pg-replica`, schemas, roles, migrações, backup e restauração | RFI-08, RFI-08.1, RFI-08.2, RFI-09.1 a RFI-09.3, SW-06, RNF-10, RNF-20 (PG local), RNF-24 (bloqueio DML em `audit_log`), RNF-34 (análise/tuning), RNF-38 a RNF-40, CA-06, CA-14 (local) |
+| Infraestrutura | 3 | Gateway, `app1`/`app2`, Redpanda (cluster + Schema Registry + tópicos), Terraform, observabilidade (coleta/dashboards/alarmes), deploy | **Exclusivos (45):** RFI-01 a RFI-07, RFI-10, RFI-11, RFI-13.1 a RFI-16, INF-01 a INF-12, RNF-01 a RNF-04, RNF-14, RNF-16, RNF-19, RNF-21 a RNF-23, RNF-29, RNF-30, RNF-33, RNF-35 a RNF-37, RNF-41, RNF-43, CT-E09. **Compartilhados/Interface (18):** RF-15 (borda), RFI-12 (ambiente), RNF-05 (agregador), RNF-06/07/08/09 (capacidade), RNF-11 (HTTP 1 MB e limite de tópico), RNF-20 (RDS/Redpanda), RNF-25 (rotação Terraform), RNF-26/28 (ECR/Gateway/Compose), RNF-31/32 (coleta ADOT/Prometheus/Jaeger), RNF-34 (exporter/CW), RNF-42 (3 brokers + `min.insync.replicas=2`), CT-A07 (30 s no Gateway), CT-E07 (disponibilizar Schema Registry `BACKWARD`) |
+| Teste | 8 | Suíte de testes independente, testes de carga k6, medição de C, C_AWS e C_CA, relatório de resultados | RFI-12 (suíte independente), RNF-06, RNF-07, RNF-09 (execução k6), seções 12 e 13 |
+| UX/UI | 2 | Diretrizes de design e entrega de interface dos 7 front-ends | RF-13, SW-08, CA-02 (builds/rotas SPA respondendo nos 7 subcaminhos) |
 
-Regras de propriedade:
+Regras de propriedade e demarcação de jurisdição:
 - **Incidentes:** a Infraestrutura declara e encerra; o Banco de Dados responde por incidentes do PostgreSQL; a segurança é compartilhada entre Autenticação (identidade e acesso) e Infraestrutura (rede e nuvem). O **contrato de cada evento** pertence à equipe do serviço produtor (tabela da seção 9.2). A pessoa nominal (líder/plantão) é indicada por cada equipe antes da produção (D-13).
 - **Independência da medição:** o Grupo de Teste mantém a suíte independente e **não** participa da execução com a LLM nem do ajuste de prompt.
-- **Front-ends:** a UX/UI define as diretrizes; a implementação fica com a equipe do domínio (D-19).
+- **Front-ends:** a UX/UI define as diretrizes; a implementação fica com a equipe do domínio (D-19). A Infraestrutura responde exclusivamente pelo roteamento dos 7 subcaminhos no Gateway (`RFI-05`) e pela esteira de deploy.
+- **Demarcação formal da Infraestrutura (59 requisitos fora de sua jurisdição):** requisitos funcionais de domínio (`RF-01` a `RF-14`, `RF-16` a `RF-18`), governança/replicação/roles/migrações/restauração de banco (`RFI-08` a `RFI-09.3`, `SW-06`, `RNF-10`, `RNF-38` a `RNF-40`), software/escalabilidade de aplicação (`SW-01` a `SW-05`, `SW-07`, `SW-08`, `RNF-12`, `RNF-13`, `RNF-15`), segurança de aplicação/LGPD/auditoria (`RNF-17`, `RNF-18`, `RNF-24`, `RNF-27`) e contratos de API/eventos (`CT-A01` a `CT-A06`, `CT-A08`, `CT-E01` a `CT-E06`, `CT-E08`) estão **fora da jurisdição da Equipe de Infraestrutura**. A presença de boilerplates no repositório `kit-integracao-infraestrutura` tem caráter apenas de acelerador e não transfere a propriedade desses requisitos. Detalhamento completo em [`docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`](JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md).
 
 **Backlog declarado pelas equipes, sem requisito formal (não entra em C; a LLM não deve implementar, conforme R1; D-18):**
 
@@ -503,3 +504,4 @@ Denominador de C: 101 requisitos (64 `LOCAL` + 37 `REDUZIDO`). Critérios globai
 |---|---|---|---|---|
 | 0.9 | 2026-10-20 | Coordenação do projeto | Conversão do documento-fonte (GCP) e do diagrama para o modelo, com premissas AWS | Primeira versão preenchida; aguarda validação das premissas D-07, D-12, D-13, D-15 e D-17 |
 | 1.0 | 2026-10-20 | Coordenação do projeto | Resolve D-01 a D-17 com as respostas das equipes. D-02: 2 servidores de banco (novos RFI-08.1, RFI-08.2 e CA-14; ajustes em RNF-04, INF-06, RFI-13.1). D-08: região `us-east-1`. D-09: RNF-15 passa de SOMENTE-AWS para LOCAL (sem upload; bucket S3 removido). D-07: marcadores (P) removidos. Nova seção 4.3 (equipes, propriedade e backlog); novos D-18 e D-19 | Respostas das equipes à v0.9. A reclassificação de RNF-15 decorre de D-09 e não foi feita para elevar C (aumenta o denominador) |
+| 1.1 | 2026-12-03 | Equipe de Infraestrutura | Formaliza na seção 4.3 a demarcação completa de propriedade dos 122 requisitos (45 exclusivos da Infraestrutura, 18 compartilhados/interface e 59 estritamente fora da jurisdição da Infraestrutura) e referencia `docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`. Nenhum requisito foi apagado nem teve escopo (`LOCAL`/`REDUZIDO`/`SOMENTE-AWS`) reclassificado | Evitar ambiguidade de propriedade entre Infraestrutura, Banco de Dados, Autenticação, Domínios, UX/UI e Teste, respeitando integralmente a seção 13 |

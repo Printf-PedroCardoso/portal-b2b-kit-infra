@@ -1,7 +1,12 @@
 # ==============================================================================
-# Docker Compose Agregador da Raiz - PoC Portal B2B DistribuÃƒÂ­do (SW-02)
-# ContÃƒÂ©m infraestrutura completa com ativo-ativo (app1 e app2), 2 servidores Postgres,
-# 3 brokers Redpanda, ferramentas administrativas e observabilidade.
+# Docker Compose Agregador da Raiz - PoC Portal B2B Distribuído (SW-02)
+# Atende 100% da jurisdição da Infraestrutura:
+# - Endereço único HTTP 8080 (301 -> HTTPS 8443 TLS >= 1.2) + health check profundo
+# - Ativo-ativo (app1 e app2) com 9 microsserviços e healthchecks (RFI-02, RFI-16)
+# - Cluster Redpanda 3 brokers com TLS + SASL/SCRAM-SHA-256 (RFI-06, RFI-07, RNF-20)
+# - Ferramentas administrativas com login exclusivamente em 127.0.0.1 (RNF-21)
+# - Observabilidade completa: Prometheus, Alertmanager, Grafana, Loki, Promtail,
+#   Jaeger, cAdvisor, node-exporter, postgres-exporter e kafka-exporter (RNF-29..35)
 # ==============================================================================
 
 networks:
@@ -18,16 +23,46 @@ volumes:
   prometheus_data:
   grafana_data:
 
+x-service-common-env: &service-common-env
+  APP_VERSION: ${APP_VERSION:-1.0.0}
+  ENVIRONMENT: ${ENVIRONMENT:-local}
+  DB_HOST: pg-primary
+  DB_PORT: "5432"
+  DB_NAME: portal_b2b
+  DB_POOL_MIN: ${DB_POOL_MIN_SIZE:-1}
+  DB_POOL_MAX: ${DB_POOL_MAX_SIZE:-5}
+  KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092,rp-1:9092,rp-2:9092"
+  SCHEMA_REGISTRY_URL: http://rp-0:18081
+  KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}
+  KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-256}
+  KAFKA_SASL_USERNAME: ${REDPANDA_SUPERUSER:-admin}
+  KAFKA_SASL_PASSWORD: ${REDPANDA_SUPERUSER_PASSWORD}
+  KAFKA_SSL_CAFILE: /etc/portal-certs/ca.crt
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+
+x-service-certs-vol: &service-certs-vol
+  - ./certs/redpanda:/etc/portal-certs:ro
+
+x-service-healthcheck: &service-healthcheck
+  test: ["CMD-SHELL", "python3 -c \"import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT', '8101') + '/health/live', timeout=2)\" || exit 1"]
+  interval: 15s
+  timeout: 5s
+  retries: 3
+  start_period: 15s
+
 services:
   # ----------------------------------------------------------------------------
-  # 1. Banco de Dados: PostgreSQL 17.6 - Primario e Replica Assincrona
+  # 1. Banco de Dados: PostgreSQL 17.6 - Primário e Réplica (binds 127.0.0.1)
   # ----------------------------------------------------------------------------
   pg-primary:
     image: postgres:17.6-alpine
     container_name: portal-b2b-pg-primary
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: ${POSTGRES_MASTER_USER}
@@ -74,7 +109,7 @@ services:
     container_name: portal-b2b-pg-replica
     restart: unless-stopped
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       PGPASSWORD: ${POSTGRES_REPLICA_PASSWORD}
       POSTGRES_REPLICA_USER: ${POSTGRES_REPLICA_USER}
@@ -94,10 +129,18 @@ services:
         chmod 700 /var/lib/postgresql/data;
         exec gosu postgres postgres
       '
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - portal-net
+
   # ----------------------------------------------------------------------------
-  # 2. Mensageria: Cluster Redpanda com 3 Brokers (RFI-06, RFI-07, RNF-42)
+  # 2. Mensageria: Cluster Redpanda 3 Brokers com TLS + SASL/SCRAM-SHA-256
+  #    (RFI-06, RFI-07, RNF-20, RNF-42)
   # ----------------------------------------------------------------------------
   rp-0:
     image: docker.redpanda.com/redpandadata/redpanda:v24.1.8
@@ -115,11 +158,21 @@ services:
       - --mode=dev-container
       - --smp=1
       - --memory=512M
+      - --set=redpanda.enable_sasl=true
+      - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
+      - --set=redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]
     ports:
-      - "19092:19092"
-      - "18081:18081"
+      - "127.0.0.1:19092:19092"
+      - "127.0.0.1:18081:18081"
     volumes:
       - rp_0_data:/var/lib/redpanda/data
+      - ./certs/redpanda:/etc/redpanda/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9644/v1/status/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
       - portal-net
 
@@ -139,10 +192,21 @@ services:
       - --mode=dev-container
       - --smp=1
       - --memory=512M
+      - --set=redpanda.enable_sasl=true
+      - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
+      - --set=redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]
     depends_on:
-      - rp-0
+      rp-0:
+        condition: service_healthy
     volumes:
       - rp_1_data:/var/lib/redpanda/data
+      - ./certs/redpanda:/etc/redpanda/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9644/v1/status/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
       - portal-net
 
@@ -162,16 +226,45 @@ services:
       - --mode=dev-container
       - --smp=1
       - --memory=512M
+      - --set=redpanda.enable_sasl=true
+      - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
+      - --set=redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]
     depends_on:
-      - rp-0
+      rp-0:
+        condition: service_healthy
     volumes:
       - rp_2_data:/var/lib/redpanda/data
+      - ./certs/redpanda:/etc/redpanda/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9644/v1/status/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
       - portal-net
 
   # ----------------------------------------------------------------------------
-  # 3. Gateway de Borda (Nginx): EndereÃƒÂ§o ÃƒÅ¡nico HTTP 8080 e HTTPS 8443 (RFI-01)
+  # 3. Agregador de Health Check Profundo + Gateway Nginx (RFI-01..05, RNF-05, RNF-16)
   # ----------------------------------------------------------------------------
+  health-aggregator:
+    build:
+      context: ./gateway/healthcheck
+      dockerfile: Dockerfile
+    image: portal-b2b/health-aggregator:1.0.0
+    container_name: portal-b2b-health-aggregator
+    restart: unless-stopped
+    environment:
+      NODE_NAME: gateway-local
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+      HEALTH_MODE: active-active
+      HEALTH_STRICT_MODE: ${HEALTH_STRICT_MODE:-true}
+      DB_HOST: pg-primary
+      DB_PORT: "5432"
+      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092,rp-1:9092,rp-2:9092"
+    networks:
+      - portal-net
+
   gateway:
     build:
       context: ./gateway
@@ -180,17 +273,16 @@ services:
     container_name: portal-b2b-gateway
     restart: unless-stopped
     ports:
-      - "8080:8080" # RFI-01
-      - "8443:8443" # RFI-01, RNF-16
+      - "8080:8080" # RFI-01 (HTTP -> 301 HTTPS)
+      - "8443:8443" # RFI-01, RNF-16 (HTTPS TLS >= 1.2)
     depends_on:
-      - app1-usuarios
-      - app2-usuarios
+      - health-aggregator
       - frontends
     networks:
       - portal-net
 
   # ----------------------------------------------------------------------------
-  # 4. Front-ends: 7 Interfaces Web Servidas por Nginx (RFI-05, RF-13, SW-08)
+  # 4. Front-ends: 7 Subcaminhos Servidos por Nginx (RFI-05)
   # ----------------------------------------------------------------------------
   frontends:
     build:
@@ -199,26 +291,32 @@ services:
     image: portal-b2b/frontends:1.0.0
     container_name: portal-b2b-frontends
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     networks:
       - portal-net
 
   # ----------------------------------------------------------------------------
-  # 5. InstÃƒÂ¢ncia app1 (9 MicrosserviÃƒÂ§os FastAPI) - Ativo-Ativo (RFI-02, INF-04)
+  # 5. Instância app1 (9 Microsserviços FastAPI) - Ativo-Ativo (RFI-02, RFI-16)
   # ----------------------------------------------------------------------------
   app1-usuarios:
     build: { context: ./services/usuarios-service }
     container_name: app1-usuarios
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: usuarios-service
-      PORT: 8101
+      OTEL_SERVICE_NAME: usuarios-service
+      PORT: "8101"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_usuarios
       DB_PASSWORD: ${SVC_USUARIOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-produtos:
@@ -226,15 +324,15 @@ services:
     container_name: app1-produtos
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: produtos-service
-      PORT: 8102
+      OTEL_SERVICE_NAME: produtos-service
+      PORT: "8102"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_produtos
       DB_PASSWORD: ${SVC_PRODUTOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-fornecimentos:
@@ -242,15 +340,15 @@ services:
     container_name: app1-fornecimentos
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: fornecimentos-service
-      PORT: 8103
+      OTEL_SERVICE_NAME: fornecimentos-service
+      PORT: "8103"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_fornecimentos
       DB_PASSWORD: ${SVC_FORNECIMENTOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-demanda:
@@ -258,15 +356,15 @@ services:
     container_name: app1-demanda
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: demanda-service
-      PORT: 8104
+      OTEL_SERVICE_NAME: demanda-service
+      PORT: "8104"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_demanda
       DB_PASSWORD: ${SVC_DEMANDA_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-mercado:
@@ -274,15 +372,15 @@ services:
     container_name: app1-mercado
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: mercado-service
-      PORT: 8105
+      OTEL_SERVICE_NAME: mercado-service
+      PORT: "8105"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_mercado
       DB_PASSWORD: ${SVC_MERCADO_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-negociacao:
@@ -290,15 +388,15 @@ services:
     container_name: app1-negociacao
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: negociacao-service
-      PORT: 8106
+      OTEL_SERVICE_NAME: negociacao-service
+      PORT: "8106"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_negociacao
       DB_PASSWORD: ${SVC_NEGOCIACAO_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-pedidos:
@@ -306,15 +404,15 @@ services:
     container_name: app1-pedidos
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: pedidos-service
-      PORT: 8107
+      OTEL_SERVICE_NAME: pedidos-service
+      PORT: "8107"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_pedidos
       DB_PASSWORD: ${SVC_PEDIDOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-logistica:
@@ -322,15 +420,15 @@ services:
     container_name: app1-logistica
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: logistica-service
-      PORT: 8108
+      OTEL_SERVICE_NAME: logistica-service
+      PORT: "8108"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_logistica
       DB_PASSWORD: ${SVC_LOGISTICA_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app1-transportadoras:
@@ -338,34 +436,35 @@ services:
     container_name: app1-transportadoras
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: transportadoras-service
-      PORT: 8109
+      OTEL_SERVICE_NAME: transportadoras-service
+      PORT: "8109"
       INSTANCE: app1
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_transportadoras
       DB_PASSWORD: ${SVC_TRANSPORTADORAS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   # ----------------------------------------------------------------------------
-  # 6. InstÃƒÂ¢ncia app2 (9 MicrosserviÃƒÂ§os FastAPI) - Ativo-Ativo (RFI-02, INF-04)
+  # 6. Instância app2 (9 Microsserviços FastAPI) - Ativo-Ativo (RFI-02, RFI-16)
   # ----------------------------------------------------------------------------
   app2-usuarios:
     build: { context: ./services/usuarios-service }
     container_name: app2-usuarios
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: usuarios-service
-      PORT: 8101
+      OTEL_SERVICE_NAME: usuarios-service
+      PORT: "8101"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_usuarios
       DB_PASSWORD: ${SVC_USUARIOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-produtos:
@@ -373,15 +472,15 @@ services:
     container_name: app2-produtos
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: produtos-service
-      PORT: 8102
+      OTEL_SERVICE_NAME: produtos-service
+      PORT: "8102"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_produtos
       DB_PASSWORD: ${SVC_PRODUTOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-fornecimentos:
@@ -389,15 +488,15 @@ services:
     container_name: app2-fornecimentos
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: fornecimentos-service
-      PORT: 8103
+      OTEL_SERVICE_NAME: fornecimentos-service
+      PORT: "8103"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_fornecimentos
       DB_PASSWORD: ${SVC_FORNECIMENTOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-demanda:
@@ -405,15 +504,15 @@ services:
     container_name: app2-demanda
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: demanda-service
-      PORT: 8104
+      OTEL_SERVICE_NAME: demanda-service
+      PORT: "8104"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_demanda
       DB_PASSWORD: ${SVC_DEMANDA_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-mercado:
@@ -421,15 +520,15 @@ services:
     container_name: app2-mercado
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: mercado-service
-      PORT: 8105
+      OTEL_SERVICE_NAME: mercado-service
+      PORT: "8105"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_mercado
       DB_PASSWORD: ${SVC_MERCADO_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-negociacao:
@@ -437,15 +536,15 @@ services:
     container_name: app2-negociacao
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: negociacao-service
-      PORT: 8106
+      OTEL_SERVICE_NAME: negociacao-service
+      PORT: "8106"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_negociacao
       DB_PASSWORD: ${SVC_NEGOCIACAO_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-pedidos:
@@ -453,15 +552,15 @@ services:
     container_name: app2-pedidos
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: pedidos-service
-      PORT: 8107
+      OTEL_SERVICE_NAME: pedidos-service
+      PORT: "8107"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_pedidos
       DB_PASSWORD: ${SVC_PEDIDOS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-logistica:
@@ -469,15 +568,15 @@ services:
     container_name: app2-logistica
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: logistica-service
-      PORT: 8108
+      OTEL_SERVICE_NAME: logistica-service
+      PORT: "8108"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_logistica
       DB_PASSWORD: ${SVC_LOGISTICA_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   app2-transportadoras:
@@ -485,19 +584,19 @@ services:
     container_name: app2-transportadoras
     restart: unless-stopped
     environment:
+      <<: *service-common-env
       SERVICE_NAME: transportadoras-service
-      PORT: 8109
+      OTEL_SERVICE_NAME: transportadoras-service
+      PORT: "8109"
       INSTANCE: app2
-      DB_HOST: pg-primary
-      DB_PORT: 5432
-      DB_NAME: portal_b2b
       DB_USER: svc_transportadoras
       DB_PASSWORD: ${SVC_TRANSPORTADORAS_PASSWORD}
-      KAFKA_BOOTSTRAP_SERVERS: "rp-1:9092"
+    volumes: *service-certs-vol
+    healthcheck: *service-healthcheck
     networks: [portal-net]
 
   # ----------------------------------------------------------------------------
-  # 7. Ferramentas Administrativas Protegidas em 127.0.0.1 (RFI-13.1, RFI-13.2, RNF-21)
+  # 7. Ferramentas Administrativas com Login em 127.0.0.1 (RFI-13.1, RFI-13.2, RNF-21)
   # ----------------------------------------------------------------------------
   pgadmin:
     image: dpage/pgadmin4:8.8
@@ -506,8 +605,11 @@ services:
     ports:
       - "127.0.0.1:5050:80" # RNF-21: Somente localhost
     environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@portalb2b.local}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-AdminPgLocal123!#}
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+    volumes:
+      - ./database/config/pgadmin_servers.json:/pgadmin4/servers.json:ro
     networks:
       - portal-net
 
@@ -516,11 +618,22 @@ services:
     container_name: portal-b2b-kafka-ui
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8090:8080" # RNF-21: Somente localhost
+      - "127.0.0.1:8090:8080" # RNF-21: Somente localhost + Login obrigatório
     environment:
+      AUTH_TYPE: LOGIN_FORM
+      SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USER:-admin}
+      SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD}
       KAFKA_CLUSTERS_0_NAME: redpanda-cluster
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: rp-0:9092,rp-1:9092,rp-2:9092
       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://rp-0:18081
+      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-256}
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG: "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"${REDPANDA_SUPERUSER:-admin}\" password=\"${REDPANDA_SUPERUSER_PASSWORD}\";"
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION: /etc/kafka-ui/certs/truststore.p12
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_PASSWORD: changeit
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_TYPE: PKCS12
+    volumes:
+      - ./certs/redpanda:/etc/kafka-ui/certs:ro
     networks:
       - portal-net
 
@@ -534,14 +647,14 @@ services:
       - portal-net
 
   # ----------------------------------------------------------------------------
-  # 7.1 Redis: Denylist de Tokens para revogaÃƒÂ§ÃƒÂ£o imediata no logout (issue #2)
+  # 7.1 Redis: Denylist de Tokens para revogação imediata no logout (issue #2)
   # ----------------------------------------------------------------------------
   redis:
     image: redis:7.4.6-alpine
     container_name: portal_b2b_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru
     networks:
       - portal-net
@@ -552,14 +665,14 @@ services:
       retries: 5
 
   # ----------------------------------------------------------------------------
-  # 8. Observabilidade: MÃƒÂ©tricas, Logs e Tracing (RNF-29 a RNF-35)
+  # 8. Observabilidade Completa Local (RNF-29 a RNF-35)
   # ----------------------------------------------------------------------------
   prometheus:
     image: prom/prometheus:v2.52.0
     container_name: portal-b2b-prometheus
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./observabilidade/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./observabilidade/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -572,7 +685,7 @@ services:
     container_name: portal-b2b-alertmanager
     restart: unless-stopped
     ports:
-      - "9093:9093"
+      - "127.0.0.1:9093:9093"
     volumes:
       - ./observabilidade/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     networks:
@@ -586,9 +699,11 @@ services:
       - "127.0.0.1:3000:3000" # RNF-21
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-AdminGrafanaLocal123!#}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./observabilidade/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observabilidade/grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
       - portal-net
 
@@ -597,8 +712,21 @@ services:
     container_name: portal-b2b-loki
     restart: unless-stopped
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - portal-net
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    container_name: portal-b2b-promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail-config.yaml
+    volumes:
+      - ./observabilidade/promtail-config.yaml:/etc/promtail/promtail-config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
     networks:
       - portal-net
 
@@ -608,7 +736,66 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:16686:16686" # RNF-21
-      - "4317:4317" # OTLP gRPC
-      - "4318:4318" # OTLP HTTP
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+    networks:
+      - portal-net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: portal-b2b-cadvisor
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - portal-net
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: portal-b2b-node-exporter
+    restart: unless-stopped
+    pid: host
+    command:
+      - "--path.rootfs=/host"
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - portal-net
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: portal-b2b-postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: "postgresql://${POSTGRES_MASTER_USER}:${POSTGRES_MASTER_PASSWORD}@pg-primary:5432/portal_b2b?sslmode=disable"
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+    networks:
+      - portal-net
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.7.0
+    container_name: portal-b2b-kafka-exporter
+    restart: unless-stopped
+    command:
+      - "--kafka.server=rp-0:9092"
+      - "--kafka.server=rp-1:9092"
+      - "--kafka.server=rp-2:9092"
+      - "--tls.enabled"
+      - "--tls.ca-file=/etc/kafka-exporter/certs/ca.crt"
+      - "--sasl.enabled"
+      - "--sasl.mechanism=scram-sha256"
+      - "--sasl.username=${REDPANDA_SUPERUSER:-admin}"
+      - "--sasl.password=${REDPANDA_SUPERUSER_PASSWORD}"
+    volumes:
+      - ./certs/redpanda:/etc/kafka-exporter/certs:ro
+    depends_on:
+      rp-0:
+        condition: service_healthy
     networks:
       - portal-net

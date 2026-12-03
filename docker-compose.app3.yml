@@ -1,0 +1,162 @@
+# ==============================================================================
+# Override para adicionar 3ª instância de aplicação (app3) sem alterar código (RNF-14)
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.app3.yml up -d
+# ==============================================================================
+
+x-app3-env: &app3-env
+  INSTANCE: app3
+  APP_VERSION: ${APP_VERSION:-1.0.0}
+  DB_HOST: pg-primary
+  DB_PORT: "5432"
+  DB_NAME: portal_b2b
+  KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092,rp-1:9092,rp-2:9092"
+  KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}
+  KAFKA_SASL_MECHANISM: SCRAM-SHA-256
+  KAFKA_SASL_USERNAME: ${REDPANDA_SUPERUSER:-admin}
+  KAFKA_SASL_PASSWORD: ${REDPANDA_SUPERUSER_PASSWORD}
+  KAFKA_SSL_CAFILE: /etc/portal-certs/ca.crt
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  ENVIRONMENT: ${ENVIRONMENT:-local}
+
+services:
+  gateway:
+    volumes:
+      - ./gateway/upstreams/app3.conf.example:/etc/nginx/upstreams/default.conf:ro
+
+  app3-usuarios:
+    build: { context: ./services/usuarios-service }
+    container_name: app3-usuarios
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: usuarios-service
+      OTEL_SERVICE_NAME: usuarios-service
+      PORT: "8101"
+      DB_USER: svc_usuarios
+      DB_PASSWORD: ${SVC_USUARIOS_PASSWORD}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-produtos:
+    build: { context: ./services/produtos-service }
+    container_name: app3-produtos
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: produtos-service
+      OTEL_SERVICE_NAME: produtos-service
+      PORT: "8102"
+      DB_USER: svc_produtos
+      DB_PASSWORD: ${SVC_PRODUTOS_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-fornecimentos:
+    build: { context: ./services/fornecimentos-service }
+    container_name: app3-fornecimentos
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: fornecimentos-service
+      OTEL_SERVICE_NAME: fornecimentos-service
+      PORT: "8103"
+      DB_USER: svc_fornecimentos
+      DB_PASSWORD: ${SVC_FORNECIMENTOS_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-demanda:
+    build: { context: ./services/demanda-service }
+    container_name: app3-demanda
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: demanda-service
+      OTEL_SERVICE_NAME: demanda-service
+      PORT: "8104"
+      DB_USER: svc_demanda
+      DB_PASSWORD: ${SVC_DEMANDA_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-mercado:
+    build: { context: ./services/mercado-service }
+    container_name: app3-mercado
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: mercado-service
+      OTEL_SERVICE_NAME: mercado-service
+      PORT: "8105"
+      DB_USER: svc_mercado
+      DB_PASSWORD: ${SVC_MERCADO_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-negociacao:
+    build: { context: ./services/negociacao-service }
+    container_name: app3-negociacao
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: negociacao-service
+      OTEL_SERVICE_NAME: negociacao-service
+      PORT: "8106"
+      DB_USER: svc_negociacao
+      DB_PASSWORD: ${SVC_NEGOCIACAO_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-pedidos:
+    build: { context: ./services/pedidos-service }
+    container_name: app3-pedidos
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: pedidos-service
+      OTEL_SERVICE_NAME: pedidos-service
+      PORT: "8107"
+      DB_USER: svc_pedidos
+      DB_PASSWORD: ${SVC_PEDIDOS_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-logistica:
+    build: { context: ./services/logistica-service }
+    container_name: app3-logistica
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: logistica-service
+      OTEL_SERVICE_NAME: logistica-service
+      PORT: "8108"
+      DB_USER: svc_logistica
+      DB_PASSWORD: ${SVC_LOGISTICA_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]
+
+  app3-transportadoras:
+    build: { context: ./services/transportadoras-service }
+    container_name: app3-transportadoras
+    restart: unless-stopped
+    environment:
+      <<: *app3-env
+      SERVICE_NAME: transportadoras-service
+      OTEL_SERVICE_NAME: transportadoras-service
+      PORT: "8109"
+      DB_USER: svc_transportadoras
+      DB_PASSWORD: ${SVC_TRANSPORTADORAS_PASSWORD}
+    volumes:
+      - ./certs/redpanda:/etc/portal-certs:ro
+    networks: [portal-net]

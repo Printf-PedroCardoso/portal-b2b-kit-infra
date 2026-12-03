@@ -16,9 +16,9 @@ services:
       - DB_PORT=5432
       - DB_NAME=portal_b2b
       - DB_USER=svc_usuarios
-      - DB_PASSWORD=SvcUsuariosPass2026!#
-      - KAFKA_BOOTSTRAP_SERVERS=rp-0:19092
-      - JWT_SECRET_KEY=chave-secreta-poc-portal-b2b-super-segura-2026
+      - DB_PASSWORD=${SVC_USUARIOS_PASSWORD}
+      - KAFKA_BOOTSTRAP_SERVERS=rp-0:9092,rp-1:9092,rp-2:9092
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
     networks:
       - portal-net
 

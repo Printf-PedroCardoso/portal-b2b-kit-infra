@@ -98,20 +98,15 @@ Após a inicialização, abra no seu navegador:
 
 | Serviço | URL de Acesso Local | Credenciais Padrão (.env) |
 |---|---|---|
-| **Gateway Oficial (Borda)** | `http://localhost:8080` ou `https://localhost:8443` | — (Acesso direto a APIs e Front-ends) |
-| **Kafka UI (Mensageria Redpanda)** | `http://localhost:8090` | Acesso livre (monitora os 27 tópicos em tempo real) |
-| **Redis (Denylist Identity)** | `localhost:6379` | Acesso local na rede `portal-net` (AOF, 256 MB) |
-| **PgAdmin 4 (Web UI do PostgreSQL)**| `http://localhost:5050` | **Login:** `admin@portalb2b.local`<br>**Senha:** `AdminPgLocal123!#` |
-| **PostgreSQL Direto (DBeaver / DataGrip)** | `localhost:5432` | **Banco:** `portal_b2b`<br>**User:** `portal_admin`<br>**Senha:** `AdminMasterPass2026!#` |
+| **Gateway Oficial (Borda)** | `http://localhost:8080` (301 → HTTPS) ou `https://localhost:8443` | — (Acesso direto a APIs e Front-ends) |
+| **Kafka UI (Mensageria Redpanda)** | `http://127.0.0.1:8090` | **Login:** `${KAFKA_UI_USER}` / `${KAFKA_UI_PASSWORD}` no `.env` (`RNF-21`) |
+| **Redis (Denylist Identity)** | `127.0.0.1:6379` | Acesso local na rede `portal-net` (AOF, 256 MB) |
+| **PgAdmin 4 (Web UI do PostgreSQL)**| `http://127.0.0.1:5050` | **Login:** `${PGADMIN_DEFAULT_EMAIL}` / `${PGADMIN_DEFAULT_PASSWORD}` no `.env` (já lista `pg-primary` e `pg-replica`) |
+| **PostgreSQL Direto (DBeaver / DataGrip)** | `127.0.0.1:5432` | **Banco:** `portal_b2b` / **User:** `${POSTGRES_MASTER_USER}` / **Senha:** `${POSTGRES_MASTER_PASSWORD}` no `.env` |
 
 > [!TIP]
-> **Adicionando o PostgreSQL no PgAdmin:**  
-> No PgAdmin, clique com o botão direito em *Servers* $\rightarrow$ *Register* $\rightarrow$ *Server*. Na aba *Connection*, coloque:
-> - **Host name/address:** `pg-primary`
-> - **Port:** `5432`
-> - **Maintenance database:** `portal_b2b`
-> - **Username:** `portal_admin` (ou a role do seu serviço, ex: `svc_demanda`)
-> - **Password:** `AdminMasterPass2026!#` (ou a senha do seu serviço definida no `database/01-init.sql`)
+> **Servidores PostgreSQL pré-configurados no PgAdmin (`RFI-13.1`):**  
+> Ao fazer login no PgAdmin (`http://127.0.0.1:5050`), os servidores `pg-primary` e `pg-replica` já aparecem pré-cadastrados via `database/config/pgadmin_servers.json`. Utilize as senhas definidas no seu arquivo `.env` local (nunca versione senhas reais no Git — `RFI-14`, `CA-07`).
 
 ---
 
@@ -157,15 +152,15 @@ make down
 
 ## 5. Tabela Rápida de Atribuições, Portas e Schemas
 
-| Grupo de Trabalho | Serviço Atribuído | Porta Oficial | Schema no PostgreSQL | Usuário de Conexão DML | Senha Padrão |
+| Grupo de Trabalho | Serviço Atribuído | Porta Oficial | Schema no PostgreSQL | Usuário de Conexão DML | Variável de Senha (.env) |
 |---|---|:---:|:---:|:---:|:---:|
-| **Autenticação (Equipe A)** | `usuarios-service` | `8101` | `usuarios` | `svc_usuarios` | `SvcUsuariosPass2026!#` |
-| **Fornecimento e Produtos** | `produtos-service`<br>`fornecimentos-service` | `8102`<br>`8103` | `produtos`<br>`fornecimentos` | `svc_produtos`<br>`svc_fornecimentos` | `SvcProdutosPass2026!#`<br>`SvcFornecimentosPass2026!#` |
-| **Compra e Demanda** | `demanda-service` | `8104` | `demanda` | `svc_demanda` | `SvcDemandaPass2026!#` |
-| **Mercado, Negociação e Pedidos** | `mercado-service`<br>`negociacao-service`<br>`pedidos-service` | `8105`<br>`8106`<br>`8107` | `mercado`<br>`negociacao`<br>`pedidos` | `svc_mercado`<br>`svc_negociacao`<br>`svc_pedidos` | `SvcMercadoPass2026!#`<br>`SvcNegociacaoPass2026!#`<br>`SvcPedidosPass2026!#` |
-| **Logística e Transporte** | `logistica-service`<br>`transportadoras-service` | `8108`<br>`8109` | `logistica`<br>`transportadoras` | `svc_logistica`<br>`svc_transportadoras` | `SvcLogisticaPass2026!#`<br>`SvcTransportadorasPass2026!#` |
-| **Banco de Dados** | Todos os Schemas | `5432` | Todos (9 schemas) | `portal_ddl` (migrações)<br>`portal_admin` (admin) | `DDLMigrationsPass2026!#`<br>`AdminMasterPass2026!#` |
-| **UX / UI** | 7 Front-ends | `8080` (GW) | — | — | — |
+| **Autenticação (Equipe A)** | `usuarios-service` | `8101` | `usuarios` | `svc_usuarios` | `SVC_USUARIOS_PASSWORD` |
+| **Fornecimento e Produtos** | `produtos-service`<br>`fornecimentos-service` | `8102`<br>`8103` | `produtos`<br>`fornecimentos` | `svc_produtos`<br>`svc_fornecimentos` | `SVC_PRODUTOS_PASSWORD`<br>`SVC_FORNECIMENTOS_PASSWORD` |
+| **Compra e Demanda** | `demanda-service` | `8104` | `demanda` | `svc_demanda` | `SVC_DEMANDA_PASSWORD` |
+| **Mercado, Negociação e Pedidos** | `mercado-service`<br>`negociacao-service`<br>`pedidos-service` | `8105`<br>`8106`<br>`8107` | `mercado`<br>`negociacao`<br>`pedidos` | `svc_mercado`<br>`svc_negociacao`<br>`svc_pedidos` | `SVC_MERCADO_PASSWORD`<br>`SVC_NEGOCIACAO_PASSWORD`<br>`SVC_PEDIDOS_PASSWORD` |
+| **Logística e Transporte** | `logistica-service`<br>`transportadoras-service` | `8108`<br>`8109` | `logistica`<br>`transportadoras` | `svc_logistica`<br>`svc_transportadoras` | `SVC_LOGISTICA_PASSWORD`<br>`SVC_TRANSPORTADORAS_PASSWORD` |
+| **Banco de Dados** | Todos os Schemas | `5432` | Todos (9 schemas) | `portal_ddl` (migrações)<br>`portal_admin` (admin) | Secrets Manager / `.env` |
+| **UX / UI** | 7 Front-ends | `8443` (GW) | — | — | — |
 | **Teste e Qualidade** | Suíte de Auditoria | — | — | — | — |
 
 ---

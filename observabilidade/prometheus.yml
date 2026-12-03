@@ -11,10 +11,6 @@ alerting:
         - targets: ["alertmanager:9093"]
 
 scrape_configs:
-  - job_name: "portal-b2b-gateway"
-    static_configs:
-      - targets: ["gateway:8080"]
-
   - job_name: "microsservicos-app1"
     metrics_path: "/metrics"
     static_configs:
@@ -42,3 +38,30 @@ scrape_configs:
           - "app2-pedidos:8107"
           - "app2-logistica:8108"
           - "app2-transportadoras:8109"
+
+  # RNF-30: Métricas de containers e host (CPU, memória, disco, rede)
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: "node-exporter"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # RNF-34: Métricas e conexões do PostgreSQL
+  - job_name: "postgres-exporter"
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  # RNF-33: Consumer lag e saúde do cluster Redpanda
+  - job_name: "kafka-exporter"
+    static_configs:
+      - targets: ["kafka-exporter:9308"]
+
+  - job_name: "redpanda-brokers"
+    metrics_path: "/public_metrics"
+    static_configs:
+      - targets:
+          - "rp-0:9644"
+          - "rp-1:9644"
+          - "rp-2:9644"

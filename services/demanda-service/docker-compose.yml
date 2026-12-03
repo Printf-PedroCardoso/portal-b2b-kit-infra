@@ -15,8 +15,8 @@ services:
       - DB_PORT=5432
       - DB_NAME=portal_b2b
       - DB_USER=svc_demanda
-      - DB_PASSWORD=SvcDemandaPass2026!#
-      - KAFKA_BOOTSTRAP_SERVERS=rp-0:19092
+      - DB_PASSWORD=${SVC_DEMANDA_PASSWORD}
+      - KAFKA_BOOTSTRAP_SERVERS=rp-0:9092,rp-1:9092,rp-2:9092
     networks:
       - portal-net
 

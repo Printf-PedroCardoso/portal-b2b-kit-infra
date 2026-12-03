@@ -1,0 +1,22 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "pg-primary (Portal B2B - Primário)",
+      "Group": "Portal B2B",
+      "Host": "pg-primary",
+      "Port": 5432,
+      "MaintenanceDB": "portal_b2b",
+      "Username": "portal_admin",
+      "SSLMode": "prefer"
+    },
+    "2": {
+      "Name": "pg-replica (Portal B2B - Secundário / Standby)",
+      "Group": "Portal B2B",
+      "Host": "pg-replica",
+      "Port": 5432,
+      "MaintenanceDB": "portal_b2b",
+      "Username": "portal_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}

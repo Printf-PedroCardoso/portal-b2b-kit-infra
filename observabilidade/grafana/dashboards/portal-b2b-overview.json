@@ -1,0 +1,102 @@
+{
+  "title": "Portal B2B - Observabilidade da Infraestrutura (RNF-30, RNF-31, RNF-33, RNF-34)",
+  "uid": "portal-b2b-infra-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Host - CPU (%)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 7 },
+      "targets": [
+        { "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100)", "legendFormat": "CPU %" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Host - Memória Usada (%)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 7 },
+      "targets": [
+        { "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "Mem %" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Host - Disco Raiz Usado (%)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 7 },
+      "targets": [
+        { "expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) * 100", "legendFormat": "Disco / %" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Host - Rede (Bytes/s)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 7 },
+      "targets": [
+        { "expr": "sum(rate(node_network_receive_bytes_total[1m]))", "legendFormat": "RX Bytes/s" },
+        { "expr": "sum(rate(node_network_transmit_bytes_total[1m]))", "legendFormat": "TX Bytes/s" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "PostgreSQL - Conexões Ativas vs Máximo (RNF-34, RNF-10)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 0, "y": 7, "w": 8, "h": 7 },
+      "targets": [
+        { "expr": "sum(pg_stat_database_numbackends)", "legendFormat": "Conexões Ativas" },
+        { "expr": "pg_settings_max_connections", "legendFormat": "Limite Máximo" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Redpanda - Consumer Lag por Grupo (RNF-33)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 8, "y": 7, "w": 8, "h": 7 },
+      "targets": [
+        { "expr": "sum by (consumergroup) (kafka_consumergroup_lag)", "legendFormat": "{{consumergroup}}" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Containers - Memória (cAdvisor, RNF-30)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 16, "y": 7, "w": 8, "h": 7 },
+      "targets": [
+        { "expr": "topk(10, container_memory_working_set_bytes{name!=\"\"})", "legendFormat": "{{name}}" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "APIs - Latência p95 por Serviço (RNF-31)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket[1m])))", "legendFormat": "{{service}} p95" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "APIs - Taxa de Requisições por Status (RNF-31)",
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 7 },
+      "targets": [
+        { "expr": "sum by (service, status_code) (rate(http_requests_total[1m]))", "legendFormat": "{{service}} ({{status_code}})" }
+      ]
+    }
+  ]
+}

@@ -72,6 +72,14 @@ resource "aws_security_group" "app" {
     self        = true
   }
 
+  ingress {
+    description = "Comunicacao Raft RPC do Redpanda entre nos de app (Topologia 2+1 - RFI-07, RNF-42)"
+    from_port   = 33145
+    to_port     = 33145
+    protocol    = "tcp"
+    self        = true
+  }
+
   egress {
     description = "Saida para NAT Gateway (atualizacoes e chamadas de servicos AWS)"
     from_port   = 0
@@ -120,6 +128,14 @@ resource "aws_security_group" "msg" {
     security_groups = [aws_security_group.app.id]
   }
 
+  ingress {
+    description     = "Comunicacao Raft RPC do Redpanda originada das instancias de aplicacao (Topologia 2+1 - RFI-07)"
+    from_port       = 33145
+    to_port         = 33145
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app.id]
+  }
+
   egress {
     description = "Saida para NAT Gateway"
     from_port   = 0
@@ -145,7 +161,17 @@ resource "aws_security_group_rule" "app_from_msg_redpanda" {
   protocol                 = "tcp"
   source_security_group_id = aws_security_group.msg.id
   security_group_id        = aws_security_group.app.id
-  description              = "Comunicacao Raft entre brokers originada da EC2 de mensageria"
+  description              = "Comunicacao Kafka/Schema Registry entre brokers originada da EC2 de mensageria"
+}
+
+resource "aws_security_group_rule" "app_from_msg_raft" {
+  type                     = "ingress"
+  from_port                = 33145
+  to_port                  = 33145
+  protocol                 = "tcp"
+  source_security_group_id = aws_security_group.msg.id
+  security_group_id        = aws_security_group.app.id
+  description              = "Comunicacao Raft RPC do Redpanda originada da EC2 de mensageria (Topologia 2+1 - RFI-07)"
 }
 
 # 1.4 Security Group do RDS PostgreSQL 16

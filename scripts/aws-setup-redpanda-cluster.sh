@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Bootstrap do Cluster Redpanda 3 Nós (Topologia 2+1) + TLS + SASL/SCRAM-SHA-256 na AWS
+# Atende a: RFI-07 (RF=3, ISR=3), RNF-04, RNF-20 (TLS + SCRAM-SHA-256), RNF-42.
+#
+# Topologia:
+#   - msg  -> node-id=2 (rp-2, seed primário, Schema Registry 18081 + Redis 6379)
+#   - app1 -> node-id=0 (rp-0, container redpanda-node via profile redpanda-cluster)
+#   - app2 -> node-id=1 (rp-1, container redpanda-node via profile redpanda-cluster)
+#
+# Uso (executado em cada EC2 durante a transição para produção / HA):
+#   sudo ./scripts/aws-setup-redpanda-cluster.sh <role: msg|app1|app2> <MSG_IP> <APP1_IP> <APP2_IP> [REGION] [ENV]
+# ==============================================================================
+
+set -euo pipefail
+
+ROLE="${1:?Informe o papel do nó: msg | app1 | app2}"
+MSG_IP="${2:?Informe o IP privado da EC2 msg (rp-2)}"
+APP1_IP="${3:?Informe o IP privado da EC2 app1 (rp-0)}"
+APP2_IP="${4:?Informe o IP privado da EC2 app2 (rp-1)}"
+AWS_REGION="${5:-us-east-2}"
+ENVIRONMENT="${6:-prod}"
+PROJECT_NAME="portal-b2b"
+CERT_DIR="/opt/portal-b2b/certs/redpanda"
+
+if [[ "${ROLE}" != "msg" && "${ROLE}" != "app1" && "${ROLE}" != "app2" ]]; then
+  echo "ERRO: Papel inválido '${ROLE}'. Use: msg, app1 ou app2." >&2
+  exit 1
+fi
+
+echo "==> [1/4] Buscando credenciais SASL/SCRAM no AWS Secrets Manager (${PROJECT_NAME}/${ENVIRONMENT}/redpanda)..."
+RP_JSON=$(aws secretsmanager get-secret-value \
+  --region "${AWS_REGION}" \
+  --secret-id "${PROJECT_NAME}/${ENVIRONMENT}/redpanda" \
+  --query SecretString --output text)
+
+RP_USER=$(echo "${RP_JSON}" | jq -r '.super_user')
+RP_PASS=$(echo "${RP_JSON}" | jq -r '.super_password')
+
+echo "==> [2/4] Preparando certificados TLS em ${CERT_DIR} (RNF-20)..."
+mkdir -p "${CERT_DIR}"
+if [[ ! -f "${CERT_DIR}/ca.crt" || ! -f "${CERT_DIR}/node.crt" || ! -f "${CERT_DIR}/node.key" ]]; then
+  echo "    Gerando CA + certificado SAN para ${MSG_IP}, ${APP1_IP}, ${APP2_IP}..."
+  openssl req -x509 -newkey rsa:2048 -nodes \
+    -keyout "${CERT_DIR}/ca.key" \
+    -out "${CERT_DIR}/ca.crt" \
+    -days 365 \
+    -subj "/CN=Portal-B2B-${ENVIRONMENT}-Redpanda-CA/O=Portal B2B" 2>/dev/null
+
+  cat > "${CERT_DIR}/san.cnf" <<EOF
+[req]
+distinguished_name = req_distinguished_name
+req_extensions = v3_req
+prompt = no
+
+[req_distinguished_name]
+CN = redpanda.${ENVIRONMENT}.internal
+O = Portal B2B
+
+[v3_req]
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth, clientAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = localhost
+IP.1 = 127.0.0.1
+IP.2 = ${MSG_IP}
+IP.3 = ${APP1_IP}
+IP.4 = ${APP2_IP}
+EOF
+
+  openssl req -newkey rsa:2048 -nodes \
+    -keyout "${CERT_DIR}/node.key" \
+    -out "${CERT_DIR}/node.csr" \
+    -config "${CERT_DIR}/san.cnf" 2>/dev/null
+
+  openssl x509 -req \
+    -in "${CERT_DIR}/node.csr" \
+    -CA "${CERT_DIR}/ca.crt" \
+    -CAkey "${CERT_DIR}/ca.key" \
+    -CAcreateserial \
+    -out "${CERT_DIR}/node.crt" \
+    -days 365 \
+    -extensions v3_req \
+    -extfile "${CERT_DIR}/san.cnf" 2>/dev/null
+
+  rm -f "${CERT_DIR}/node.csr" "${CERT_DIR}/san.cnf" "${CERT_DIR}/ca.srl"
+  chmod 644 "${CERT_DIR}/ca.crt" "${CERT_DIR}/node.crt"
+  chmod 600 "${CERT_DIR}/ca.key" "${CERT_DIR}/node.key"
+  echo "    IMPORTANTE: copie ${CERT_DIR}/{ca.crt,node.crt,node.key} da EC2 msg para app1 e app2 para compartilharem a mesma CA."
+fi
+
+echo "==> [3/4] Inicializando broker Redpanda no nó '${ROLE}'..."
+if [[ "${ROLE}" == "msg" ]]; then
+  docker rm -f redpanda-rp2 2>/dev/null || true
+  docker run -d \
+    --name redpanda-rp2 \
+    --restart unless-stopped \
+    -p 19092:19092 \
+    -p 18081:18081 \
+    -p 33145:33145 \
+    -p 127.0.0.1:9644:9644 \
+    -v /opt/redpanda/data:/var/lib/redpanda/data \
+    -v "${CERT_DIR}:/etc/redpanda/certs:ro" \
+    docker.redpanda.com/redpandadata/redpanda:v24.1.8 \
+    redpanda start \
+      --node-id=2 \
+      --kafka-addr="internal://0.0.0.0:9092,external://0.0.0.0:19092" \
+      --advertise-kafka-addr="internal://${MSG_IP}:9092,external://${MSG_IP}:19092" \
+      --schema-registry-addr="0.0.0.0:18081" \
+      --rpc-addr="0.0.0.0:33145" \
+      --advertise-rpc-addr="${MSG_IP}:33145" \
+      --mode=dev-container \
+      --smp=1 \
+      --memory=1G \
+      --set=redpanda.enable_sasl=true \
+      --set="redpanda.superusers=[${RP_USER}]" \
+      --set="redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]"
+
+  sleep 8
+  docker exec redpanda-rp2 rpk security user create "${RP_USER}" \
+    --password "${RP_PASS}" \
+    --mechanism scram-sha-256 \
+    --api-urls http://127.0.0.1:9644 2>/dev/null || true
+
+else
+  NODE_ID=0
+  MY_IP="${APP1_IP}"
+  if [[ "${ROLE}" == "app2" ]]; then
+    NODE_ID=1
+    MY_IP="${APP2_IP}"
+  fi
+
+  ENV_FILE="/opt/portal-b2b/.env"
+  if [[ ! -f "${ENV_FILE}" ]]; then
+    echo "ERRO: ${ENV_FILE} não encontrado. Execute aws-sync-env.sh primeiro." >&2
+    exit 1
+  fi
+
+  # Atualiza variáveis de cluster 2+1 no .env da EC2 app1/app2
+  upsert_env() {
+    local k="$1" v="$2"
+    if grep -q "^${k}=" "${ENV_FILE}"; then
+      sed -i "s|^${k}=.*|${k}=${v}|" "${ENV_FILE}"
+    else
+      echo "${k}=${v}" >> "${ENV_FILE}"
+    fi
+  }
+
+  upsert_env "NODE_NAME" "${ROLE}"
+  upsert_env "NODE_PRIVATE_IP" "${MY_IP}"
+  upsert_env "REDPANDA_NODE_ID" "${NODE_ID}"
+  upsert_env "COMPOSE_PROFILES" "redpanda-cluster"
+  upsert_env "KAFKA_BOOTSTRAP_SERVERS" "${APP1_IP}:19092,${APP2_IP}:19092,${MSG_IP}:19092"
+  upsert_env "KAFKA_SECURITY_PROTOCOL" "SASL_SSL"
+  upsert_env "REDPANDA_ENABLE_SASL" "true"
+  upsert_env "REDPANDA_SUPERUSER" "${RP_USER}"
+  upsert_env "REDPANDA_SUPERUSER_PASSWORD" "${RP_PASS}"
+
+  cd /opt/portal-b2b
+  docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d redpanda-node
+fi
+
+echo "==> [4/4] Nó Redpanda '${ROLE}' configurado! Verifique o quórum de 3 brokers com:"
+echo "    rpk cluster info --brokers ${MSG_IP}:19092 --tls-enabled --tls-truststore ${CERT_DIR}/ca.crt --user ${RP_USER} --password '***' --sasl-mechanism SCRAM-SHA-256"

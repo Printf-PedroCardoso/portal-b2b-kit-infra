@@ -61,7 +61,7 @@ systemctl start docker
 usermod -aG docker ubuntu
 
 echo "==> [5/7] Configurando diretórios da aplicação e permissões..."
-mkdir -p /opt/portal-b2b/{apps,config,logs,certs}
+mkdir -p /opt/portal-b2b/{apps,config,logs,certs/redpanda}
 chown -R ubuntu:ubuntu /opt/portal-b2b
 
 echo "==> [6/8] Configurando rotação de logs no daemon do Docker..."

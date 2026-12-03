@@ -85,10 +85,39 @@ EOF
     -extensions v3_req \
     -extfile "${CERT_DIR}/san.cnf" 2>/dev/null
 
+  # Truststore PKCS12 para Kafka UI (Java)
+  openssl pkcs12 -export -nokeys \
+    -in "${CERT_DIR}/ca.crt" \
+    -out "${CERT_DIR}/truststore.p12" \
+    -passout pass:changeit 2>/dev/null || true
+
   rm -f "${CERT_DIR}/node.csr" "${CERT_DIR}/san.cnf" "${CERT_DIR}/ca.srl"
+  chmod 600 "${CERT_DIR}/ca.key"
   chmod 644 "${CERT_DIR}/ca.crt" "${CERT_DIR}/node.crt"
-  chmod 600 "${CERT_DIR}/ca.key" "${CERT_DIR}/node.key"
-  echo "    IMPORTANTE: copie ${CERT_DIR}/{ca.crt,node.crt,node.key} da EC2 msg para app1 e app2 para compartilharem a mesma CA."
+  if [[ "$(id -u)" == "0" ]]; then
+    chown 101:101 "${CERT_DIR}/node.key"
+    chmod 600 "${CERT_DIR}/node.key"
+  else
+    chmod 640 "${CERT_DIR}/node.key"
+  fi
+  [[ -f "${CERT_DIR}/truststore.p12" ]] && chmod 644 "${CERT_DIR}/truststore.p12"
+  echo "    IMPORTANTE: copie ${CERT_DIR}/{ca.crt,node.crt,node.key,truststore.p12} da EC2 msg para app1 e app2 para compartilharem a mesma CA."
+else
+  # Garante permissões seguras e legíveis para o usuário não-root redpanda (UID 101) e truststore PKCS12
+  chmod 644 "${CERT_DIR}/ca.crt" "${CERT_DIR}/node.crt"
+  if [[ "$(id -u)" == "0" ]]; then
+    chown 101:101 "${CERT_DIR}/node.key"
+    chmod 600 "${CERT_DIR}/node.key"
+  else
+    chmod 640 "${CERT_DIR}/node.key"
+  fi
+  if [[ ! -f "${CERT_DIR}/truststore.p12" ]]; then
+    openssl pkcs12 -export -nokeys \
+      -in "${CERT_DIR}/ca.crt" \
+      -out "${CERT_DIR}/truststore.p12" \
+      -passout pass:changeit 2>/dev/null || true
+    [[ -f "${CERT_DIR}/truststore.p12" ]] && chmod 644 "${CERT_DIR}/truststore.p12"
+  fi
 fi
 
 echo "==> [3/4] Inicializando broker Redpanda no nó '${ROLE}'..."
@@ -97,6 +126,11 @@ if [[ "${ROLE}" == "msg" ]]; then
   docker run -d \
     --name redpanda-rp2 \
     --restart unless-stopped \
+    --health-cmd="curl -fsS http://127.0.0.1:9644/v1/status/ready || exit 1" \
+    --health-interval=15s \
+    --health-timeout=5s \
+    --health-retries=5 \
+    --health-start-period=25s \
     -p 19092:19092 \
     -p 18081:18081 \
     -p 33145:33145 \
@@ -106,8 +140,8 @@ if [[ "${ROLE}" == "msg" ]]; then
     docker.redpanda.com/redpandadata/redpanda:v24.1.8 \
     redpanda start \
       --node-id=2 \
-      --kafka-addr="internal://0.0.0.0:9092,external://0.0.0.0:19092" \
-      --advertise-kafka-addr="internal://${MSG_IP}:9092,external://${MSG_IP}:19092" \
+      --kafka-addr="external://0.0.0.0:19092" \
+      --advertise-kafka-addr="external://${MSG_IP}:19092" \
       --schema-registry-addr="0.0.0.0:18081" \
       --rpc-addr="0.0.0.0:33145" \
       --advertise-rpc-addr="${MSG_IP}:33145" \
@@ -116,7 +150,7 @@ if [[ "${ROLE}" == "msg" ]]; then
       --memory=1G \
       --set=redpanda.enable_sasl=true \
       --set="redpanda.superusers=[${RP_USER}]" \
-      --set="redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]"
+      --set="redpanda.kafka_api_tls=[{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]"
 
   sleep 8
   docker exec redpanda-rp2 rpk security user create "${RP_USER}" \
@@ -154,6 +188,7 @@ else
   upsert_env "COMPOSE_PROFILES" "redpanda-cluster"
   upsert_env "KAFKA_BOOTSTRAP_SERVERS" "${APP1_IP}:19092,${APP2_IP}:19092,${MSG_IP}:19092"
   upsert_env "KAFKA_SECURITY_PROTOCOL" "SASL_SSL"
+  upsert_env "KAFKA_SSL_CAFILE" "/etc/portal-certs/ca.crt"
   upsert_env "REDPANDA_ENABLE_SASL" "true"
   upsert_env "REDPANDA_SUPERUSER" "${RP_USER}"
   upsert_env "REDPANDA_SUPERUSER_PASSWORD" "${RP_PASS}"

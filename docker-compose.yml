@@ -45,6 +45,7 @@ x-service-common-env: &service-common-env
 
 x-service-certs-vol: &service-certs-vol
   - ./certs/redpanda:/etc/portal-certs:ro
+  - ./services/common:/app/common:ro
 
 x-service-healthcheck: &service-healthcheck
   test: ["CMD-SHELL", "python3 -c \"import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT', '8101') + '/health/live', timeout=2)\" || exit 1"]
@@ -195,6 +196,8 @@ services:
       - --set=redpanda.enable_sasl=true
       - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
       - --set=redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]
+    ports:
+      - "127.0.0.1:19093:19093"
     depends_on:
       rp-0:
         condition: service_healthy
@@ -229,6 +232,8 @@ services:
       - --set=redpanda.enable_sasl=true
       - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
       - --set=redpanda.kafka_api_tls=[{name:internal,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt},{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]
+    ports:
+      - "127.0.0.1:19094:19094"
     depends_on:
       rp-0:
         condition: service_healthy

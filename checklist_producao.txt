@@ -59,8 +59,8 @@ CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega F
      múltiplos brokers (`KAFKA_BOOTSTRAP_SERVERS`) e `SASL_SSL` / `SCRAM-SHA-256`.
    • Passo 4.1 — Na EC2 `msg` (`make aws-msg`):
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh msg <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
-   • Passo 4.2 — Copie os certificados gerados (`/opt/portal-b2b/certs/redpanda/{ca.crt,node.crt,node.key}`)
-     da EC2 `msg` para `/opt/portal-b2b/certs/redpanda/` em `app1` e `app2` (mesma CA para todo o cluster).
+   • Passo 4.2 — Copie os certificados gerados (`/opt/portal-b2b/certs/redpanda/{ca.crt,node.crt,node.key,truststore.p12}`)
+     da EC2 `msg` para `/opt/portal-b2b/certs/redpanda/` em `app1` e `app2` (mesma CA para todo o cluster e truststore para o Kafka UI).
    • Passo 4.3 — Em `app1` e `app2`:
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app1 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app2 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao

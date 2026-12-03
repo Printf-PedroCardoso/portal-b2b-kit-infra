@@ -192,7 +192,7 @@ def run_readiness(instance_filter: str = "", force_full: bool = False) -> Tuple[
     db_ok = db_res["status"] == "UP"
     kafka_ok = kafka_res["status"] == "UP"
 
-    if HEALTH_STRICT_MODE:
+    if check_svcs:
         ready = db_ok and kafka_ok and svcs_ok
     else:
         # Modo de transição opcional em integracao: valida RDS + Redpanda sem spam nos serviços

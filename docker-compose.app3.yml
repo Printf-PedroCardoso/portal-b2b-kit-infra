@@ -10,15 +10,31 @@ x-app3-env: &app3-env
   DB_HOST: pg-primary
   DB_PORT: "5432"
   DB_NAME: portal_b2b
+  DB_POOL_MIN: ${DB_POOL_MIN_SIZE:-1}
+  DB_POOL_MAX: ${DB_POOL_MAX_SIZE:-5}
   KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092,rp-1:9092,rp-2:9092"
+  SCHEMA_REGISTRY_URL: http://rp-0:18081
   KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}
-  KAFKA_SASL_MECHANISM: SCRAM-SHA-256
+  KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-256}
   KAFKA_SASL_USERNAME: ${REDPANDA_SUPERUSER:-admin}
   KAFKA_SASL_PASSWORD: ${REDPANDA_SUPERUSER_PASSWORD}
   KAFKA_SSL_CAFILE: /etc/portal-certs/ca.crt
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
   ENVIRONMENT: ${ENVIRONMENT:-local}
+
+x-app3-vols: &app3-vols
+  - ./certs/redpanda:/etc/portal-certs:ro
+  - ./services/common:/app/common:ro
+
+x-app3-healthcheck: &app3-healthcheck
+  test: ["CMD-SHELL", "python3 -c \"import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT', '8101') + '/health/live', timeout=2)\" || exit 1"]
+  interval: 15s
+  timeout: 5s
+  retries: 3
+  start_period: 15s
 
 services:
   gateway:
@@ -37,8 +53,8 @@ services:
       DB_USER: svc_usuarios
       DB_PASSWORD: ${SVC_USUARIOS_PASSWORD}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-produtos:
@@ -52,8 +68,8 @@ services:
       PORT: "8102"
       DB_USER: svc_produtos
       DB_PASSWORD: ${SVC_PRODUTOS_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-fornecimentos:
@@ -67,8 +83,8 @@ services:
       PORT: "8103"
       DB_USER: svc_fornecimentos
       DB_PASSWORD: ${SVC_FORNECIMENTOS_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-demanda:
@@ -82,8 +98,8 @@ services:
       PORT: "8104"
       DB_USER: svc_demanda
       DB_PASSWORD: ${SVC_DEMANDA_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-mercado:
@@ -97,8 +113,8 @@ services:
       PORT: "8105"
       DB_USER: svc_mercado
       DB_PASSWORD: ${SVC_MERCADO_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-negociacao:
@@ -112,8 +128,8 @@ services:
       PORT: "8106"
       DB_USER: svc_negociacao
       DB_PASSWORD: ${SVC_NEGOCIACAO_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-pedidos:
@@ -127,8 +143,8 @@ services:
       PORT: "8107"
       DB_USER: svc_pedidos
       DB_PASSWORD: ${SVC_PEDIDOS_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-logistica:
@@ -142,8 +158,8 @@ services:
       PORT: "8108"
       DB_USER: svc_logistica
       DB_PASSWORD: ${SVC_LOGISTICA_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]
 
   app3-transportadoras:
@@ -157,6 +173,6 @@ services:
       PORT: "8109"
       DB_USER: svc_transportadoras
       DB_PASSWORD: ${SVC_TRANSPORTADORAS_PASSWORD}
-    volumes:
-      - ./certs/redpanda:/etc/portal-certs:ro
+    volumes: *app3-vols
+    healthcheck: *app3-healthcheck
     networks: [portal-net]

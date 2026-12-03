@@ -1,23 +1,34 @@
-FROM nginx:1.26-alpine
+# ==============================================================================
+# Dockerfile Multi-Stage Não-Root do API Gateway (Nginx) — SW-01, R12, RNF-16
+# Estágio 1 gera certificados TLS locais autoassinados (sem manter openssl na
+# imagem final); Estágio 2 executa Nginx como usuário não-root (nginx).
+# ==============================================================================
+FROM alpine:3.20.3 AS certgen
 
-RUN apk add --no-cache openssl curl && \
-    mkdir -p /etc/nginx/certs /etc/nginx/upstreams && \
+RUN apk add --no-cache openssl && \
+    mkdir -p /certs && \
     openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-      -keyout /etc/nginx/certs/selfsigned.key \
-      -out /etc/nginx/certs/selfsigned.crt \
-      -subj "/CN=localhost/O=Portal B2B PoC" && \
+      -keyout /certs/selfsigned.key \
+      -out /certs/selfsigned.crt \
+      -subj "/CN=localhost/O=Portal B2B PoC"
+
+FROM nginx:1.26.2-alpine AS runner
+
+RUN mkdir -p /etc/nginx/certs /etc/nginx/upstreams && \
     touch /var/run/nginx.pid && \
     chown -R nginx:nginx /var/run/nginx.pid /var/cache/nginx /var/log/nginx /etc/nginx
 
-COPY nginx.conf /etc/nginx/nginx.conf
-COPY common_routes.conf /etc/nginx/common_routes.conf
-COPY upstreams/default.conf /etc/nginx/upstreams/default.conf
+COPY --from=certgen --chown=nginx:nginx /certs/selfsigned.crt /etc/nginx/certs/selfsigned.crt
+COPY --from=certgen --chown=nginx:nginx /certs/selfsigned.key /etc/nginx/certs/selfsigned.key
+COPY --chown=nginx:nginx nginx.conf /etc/nginx/nginx.conf
+COPY --chown=nginx:nginx common_routes.conf /etc/nginx/common_routes.conf
+COPY --chown=nginx:nginx upstreams/default.conf /etc/nginx/upstreams/default.conf
 
 USER nginx
 
 EXPOSE 8080 8443
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:8080/health/live || exit 1
+  CMD wget -qO- http://127.0.0.1:8080/health/live >/dev/null 2>&1 || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

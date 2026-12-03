@@ -62,6 +62,7 @@ RP_JSON=$(aws secretsmanager get-secret-value \
 ENV_FILE="${APP_DIR}/.env"
 ADMIN_ENV_FILE="${APP_DIR}/.env.admin"
 TAGS_FILE="${APP_DIR}/.env.tags"
+mkdir -p "${APP_DIR}/certs/redpanda"
 
 # Em producao/hml, health check estrito ativo por padrao; em integracao pode ser sobrescrito
 HEALTH_STRICT_DEFAULT="true"
@@ -108,14 +109,15 @@ DB_PASS_SVC_TRANSPORTADORAS=$(echo "${DB_JSON}" | jq -r '.roles.svc_transportado
 EOF
 
 # .env.admin segregado para scripts administrativos e docker-compose.admin.aws.yml (RFI-09.1)
+# Prioriza .username/.password pois a Lambda de rotacao automatica RDS (RNF-25) atualiza .password.
 cat > "${ADMIN_ENV_FILE}" <<EOF
 # Credenciais administrativas segregadas (RFI-09.1) — NAO usado pelos containers de aplicacao
-DB_ADMIN_USER=$(echo "${DB_JSON}" | jq -r '.admin_user')
-DB_ADMIN_PASSWORD=$(echo "${DB_JSON}" | jq -r '.admin_password')
+DB_ADMIN_USER=$(echo "${DB_JSON}" | jq -r '.username // .admin_user')
+DB_ADMIN_PASSWORD=$(echo "${DB_JSON}" | jq -r '.password // .admin_password')
 DB_DDL_USER=$(echo "${DB_JSON}" | jq -r '.ddl_user // "portal_ddl"')
 DB_DDL_PASSWORD=$(echo "${DB_JSON}" | jq -r '.ddl_password // ""')
 PGADMIN_DEFAULT_EMAIL=admin@portalb2b.local
-PGADMIN_DEFAULT_PASSWORD=$(echo "${DB_JSON}" | jq -r '.admin_password')
+PGADMIN_DEFAULT_PASSWORD=$(echo "${DB_JSON}" | jq -r '.password // .admin_password')
 KAFKA_UI_USER=$(echo "${RP_JSON}" | jq -r '.super_user // "admin"')
 KAFKA_UI_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
 EOF

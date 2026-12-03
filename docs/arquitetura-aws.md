@@ -461,6 +461,23 @@ flowchart TD
 | Identidade, JWT, RBAC e LGPD | **Autenticação (Equipe A)** | *(Líder nominal a preencher pela Equipe A — D-13)* |
 | Contratos de eventos e APIs de domínio | **Equipes Produtoras** | *(Líder nominal por equipe produtora — D-13)* |
 
+### 7.4 Protocolo do Exercício de Recuperação (`RNF-37` — RTO ≤ 60 min)
+
+Para comprovar objetivamente o requisito **RNF-37 (RTO ≤ 60 min)** em ambiente `hml`, a equipe dispõe do script automatizado [`scripts/aws-rto-exercise.sh`](../scripts/aws-rto-exercise.sh), que executa e cronometra em UTC cada fase na ordem estrita do runbook (`Rede → RDS → Redpanda → Aplicações → ALB /health/ready`), validando $\Delta T = T_{\text{fim}} - T_0 \le 60\text{ min}$ e gravando a evidência oficial em `docs/EVIDENCIA-EXERCICIO-RTO-<env>.md`:
+
+```bash
+# 1. Pré-validação sem impacto (valida Terraform e pré-requisitos)
+./scripts/aws-rto-exercise.sh --env hml --mode dry-run
+
+# 2. Exercício real de reconstrução das EC2 de aplicação (app1/app2) em hml
+./scripts/aws-rto-exercise.sh --env hml --mode rebuild-app --operator "Pedro Cardoso da Mata"
+
+# 3. Exercício completo do ambiente hml do zero (Rede -> RDS -> Redpanda -> Apps -> ALB)
+./scripts/aws-rto-exercise.sh --env hml --mode full-env --operator "Pedro Cardoso da Mata"
+```
+
+> **Status de execução do exercício:** a automação e o protocolo estão prontos; o relatório `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` é gerado automaticamente com timestamps reais no momento da execução em `hml` (sem timestamps simulados).
+
 #### Registro Formal de Decisões e Desvios Técnicos (`R6`, Seção 14):
 - **Região AWS `us-east-2` vs `us-east-1` (`RES-02`):** adotada `us-east-2` (Ohio) por restrição de SCP da conta AWS acadêmica, preservando a mesma tabela de preços de `us-east-1` e o orçamento de US$ 500/mês.
 - **PostgreSQL 17 vs 16 (`INF-06`, `RES-08`):** atualizado para PostgreSQL 17 (RDS e local) em comum acordo com o Grupo de Banco de Dados para paridade com `zzMaverick/BDSD`.

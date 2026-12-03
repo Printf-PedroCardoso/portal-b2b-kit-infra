@@ -12,6 +12,19 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 CERT_DIR="${REPO_ROOT}/certs/redpanda"
 FORCE="${1:-}"
 
+if [[ -f "${REPO_ROOT}/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source <(grep -E '^(KAFKA_TRUSTSTORE_PASSWORD|REDPANDA_SUPERUSER_PASSWORD)=' "${REPO_ROOT}/.env" | sed 's/\r$//')
+  set +a
+fi
+
+export TRUSTSTORE_PASS="${KAFKA_TRUSTSTORE_PASSWORD:-${REDPANDA_SUPERUSER_PASSWORD:-}}"
+if [[ -z "${TRUSTSTORE_PASS}" ]]; then
+  echo "ERRO: Defina KAFKA_TRUSTSTORE_PASSWORD (ou REDPANDA_SUPERUSER_PASSWORD) no .env antes de gerar certificados (RFI-14)." >&2
+  exit 1
+fi
+
 if [[ -f "${CERT_DIR}/ca.crt" && -f "${CERT_DIR}/node.crt" && -f "${CERT_DIR}/node.key" && "${FORCE}" != "--force" ]]; then
   echo "==> Certificados TLS locais do Redpanda já existem em ${CERT_DIR} (use --force para regerar)."
   exit 0
@@ -70,11 +83,11 @@ openssl x509 -req \
   -extensions v3_req \
   -extfile "${CERT_DIR}/san.cnf" 2>/dev/null
 
-# 5. Truststore PKCS12 para Kafka UI (Java)
+# 5. Truststore PKCS12 para Kafka UI (Java) — senha exclusivamente via env (RFI-14)
 openssl pkcs12 -export -nokeys \
   -in "${CERT_DIR}/ca.crt" \
   -out "${CERT_DIR}/truststore.p12" \
-  -passout pass:changeit 2>/dev/null || true
+  -passout "env:TRUSTSTORE_PASS" 2>/dev/null || true
 
 rm -f "${CERT_DIR}/node.csr" "${CERT_DIR}/san.cnf" "${CERT_DIR}/ca.srl"
 chmod 644 "${CERT_DIR}/ca.crt" "${CERT_DIR}/node.crt" "${CERT_DIR}/node.key"

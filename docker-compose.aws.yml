@@ -170,6 +170,7 @@ services:
     container_name: portal-b2b-gateway
     hostname: ${NODE_NAME:-app1}
     restart: unless-stopped
+    mem_limit: 128m
     ports:
       - "8080:8080"
     volumes:
@@ -193,6 +194,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/frontends:${TAG_FRONTENDS:-unconfigured}
     container_name: frontends
     restart: unless-stopped
+    mem_limit: 128m
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -208,11 +210,13 @@ services:
 
   # ----------------------------------------------------------------------------
   # 9 Microsservicos de Dominio (Imagens versionadas no Amazon ECR)
+  # Limite de memoria 384m por servico conforme mitigacao do Risco R-01 (t3.large 8 GB)
   # ----------------------------------------------------------------------------
   usuarios-service:
     image: ${ECR_REGISTRY}/portal-b2b/usuarios-service:${TAG_USUARIOS_SERVICE:-unconfigured}
     container_name: usuarios-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: usuarios-service
@@ -236,6 +240,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/produtos-service:${TAG_PRODUTOS_SERVICE:-unconfigured}
     container_name: produtos-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: produtos-service
@@ -259,6 +264,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/fornecimentos-service:${TAG_FORNECIMENTOS_SERVICE:-unconfigured}
     container_name: fornecimentos-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: fornecimentos-service
@@ -282,6 +288,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/demanda-service:${TAG_DEMANDA_SERVICE:-unconfigured}
     container_name: demanda-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: demanda-service
@@ -305,6 +312,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/mercado-service:${TAG_MERCADO_SERVICE:-unconfigured}
     container_name: mercado-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: mercado-service
@@ -328,6 +336,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/negociacao-service:${TAG_NEGOCIACAO_SERVICE:-unconfigured}
     container_name: negociacao-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: negociacao-service
@@ -351,6 +360,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/pedidos-service:${TAG_PEDIDOS_SERVICE:-unconfigured}
     container_name: pedidos-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: pedidos-service
@@ -374,6 +384,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/logistica-service:${TAG_LOGISTICA_SERVICE:-unconfigured}
     container_name: logistica-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: logistica-service
@@ -397,6 +408,7 @@ services:
     image: ${ECR_REGISTRY}/portal-b2b/transportadoras-service:${TAG_TRANSPORTADORAS_SERVICE:-unconfigured}
     container_name: transportadoras-service
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       <<: *common-env
       SERVICE_NAME: transportadoras-service

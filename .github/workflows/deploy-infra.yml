@@ -38,7 +38,7 @@ jobs:
           docker build -t portal-b2b/health-aggregator:ci ./gateway/healthcheck
 
       - name: Trivy Scan — Gateway (0 CRITICAL - RNF-26)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: portal-b2b/gateway:ci
           format: "table"
@@ -47,7 +47,7 @@ jobs:
           severity: "CRITICAL"
 
       - name: Trivy Scan — Health-Aggregator (0 CRITICAL - RNF-26)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: portal-b2b/health-aggregator:ci
           format: "table"
@@ -103,10 +103,10 @@ jobs:
                 "git pull --ff-only",
                 "chmod +x scripts/*.sh",
                 "mkdir -p /opt/portal-b2b/certs/redpanda",
-                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build health-aggregator gateway frontends",
+                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build health-aggregator gateway",
                 "for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/health/live >/dev/null && curl -fsS http://127.0.0.1:8080/health/ready >/dev/null && break; sleep 3; done",
                 "curl -fsS http://127.0.0.1:8080/health/ready",
-                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway frontends"
+                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway"
               ]' \
               --query "Command.CommandId" \
               --output text)

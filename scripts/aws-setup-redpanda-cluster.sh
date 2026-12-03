@@ -36,6 +36,7 @@ RP_JSON=$(aws secretsmanager get-secret-value \
 
 RP_USER=$(echo "${RP_JSON}" | jq -r '.super_user')
 RP_PASS=$(echo "${RP_JSON}" | jq -r '.super_password')
+export TRUSTSTORE_PASS="${KAFKA_TRUSTSTORE_PASSWORD:-${RP_PASS}}"
 
 echo "==> [2/4] Preparando certificados TLS em ${CERT_DIR} (RNF-20)..."
 mkdir -p "${CERT_DIR}"
@@ -85,11 +86,11 @@ EOF
     -extensions v3_req \
     -extfile "${CERT_DIR}/san.cnf" 2>/dev/null
 
-  # Truststore PKCS12 para Kafka UI (Java)
+  # Truststore PKCS12 para Kafka UI (Java) — senha exclusivamente via Secrets Manager (RFI-14)
   openssl pkcs12 -export -nokeys \
     -in "${CERT_DIR}/ca.crt" \
     -out "${CERT_DIR}/truststore.p12" \
-    -passout pass:changeit 2>/dev/null || true
+    -passout "env:TRUSTSTORE_PASS" 2>/dev/null || true
 
   rm -f "${CERT_DIR}/node.csr" "${CERT_DIR}/san.cnf" "${CERT_DIR}/ca.srl"
   chmod 600 "${CERT_DIR}/ca.key"
@@ -115,7 +116,7 @@ else
     openssl pkcs12 -export -nokeys \
       -in "${CERT_DIR}/ca.crt" \
       -out "${CERT_DIR}/truststore.p12" \
-      -passout pass:changeit 2>/dev/null || true
+      -passout "env:TRUSTSTORE_PASS" 2>/dev/null || true
     [[ -f "${CERT_DIR}/truststore.p12" ]] && chmod 644 "${CERT_DIR}/truststore.p12"
   fi
 fi

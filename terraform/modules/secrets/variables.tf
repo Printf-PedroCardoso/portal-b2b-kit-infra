@@ -23,8 +23,14 @@ variable "db_ddl_password" {
 
 variable "jwt_secret_key" {
   type        = string
-  description = "Chave secreta ou privada para emissão de JWT"
+  description = "Chave secreta (HS256) ou chave privada PEM (RS256 — D-12/PA-05) para emissão de JWT"
   sensitive   = true
+}
+
+variable "jwt_algorithm" {
+  type        = string
+  description = "Algoritmo JWT no segredo (padrão HS256 em transição; alterar para RS256 quando Equipe A concluir migração D-12)"
+  default     = "HS256"
 }
 
 variable "enable_rds_rotation" {

@@ -95,7 +95,7 @@ resource "aws_secretsmanager_secret_version" "jwt" {
   secret_id = aws_secretsmanager_secret.jwt.id
   secret_string = jsonencode({
     jwt_secret_key               = var.jwt_secret_key
-    algorithm                    = "HS256"
+    algorithm                    = var.jwt_algorithm
     access_token_expire_minutes  = 15
     refresh_token_expire_minutes = 480
   })

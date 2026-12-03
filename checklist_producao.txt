@@ -79,7 +79,7 @@ CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega F
        aws ecr get-login-password --region us-east-2 | sudo docker login --username AWS --password-stdin "$ECR_REGISTRY"
        cd /opt/portal-b2b
        sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags pull
-       sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d --build health-aggregator gateway frontends
+       sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d --build health-aggregator gateway
        sudo docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d
 
 6. SUBIR FERRAMENTAS ADMINISTRATIVAS PROTEGIDAS VIA SSM PORT FORWARDING (RNF-21, RFI-13.1, RFI-13.2)
@@ -147,5 +147,5 @@ CHECKLIST FINAL DE VALIDAÇÃO (100% DOS REQUISITOS DE INFRAESTRUTURA)
     - Dashboard `portal-b2b-<env>-observability` exibe CPU/Memória/Disco/Rede de app1/app2/msg, ALB, RDS e ConsumerLag;
     - Métricas `http_requests_total` e `http_request_duration_seconds` presentes em `PortalB2B/<env>`;
     - AWS X-Ray Service Map exibe grafo distribuído cobrindo >= 3 serviços.
-[ ] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) documentado com timestamps e líderes nominais (D-13) preenchidos em `docs/arquitetura-aws.md`.
+[ ] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) executado em `hml` via `./scripts/aws-rto-exercise.sh --env hml --mode rebuild-app` (gerando `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` com timestamps reais) e líderes nominais das demais equipes (D-13) preenchidos em `docs/arquitetura-aws.md`.
 [ ] PÓS-ENTREGA (IMPORTANTE!): Após a apresentação/avaliação, execute `terraform destroy` para zerar custos (em `prod`, antes do destroy, troque `deletion_protection = false` e `skip_final_snapshot = true`).

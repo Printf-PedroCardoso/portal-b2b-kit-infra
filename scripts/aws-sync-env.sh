@@ -120,6 +120,7 @@ PGADMIN_DEFAULT_EMAIL=admin@portalb2b.local
 PGADMIN_DEFAULT_PASSWORD=$(echo "${DB_JSON}" | jq -r '.password // .admin_password')
 KAFKA_UI_USER=$(echo "${RP_JSON}" | jq -r '.super_user // "admin"')
 KAFKA_UI_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
+KAFKA_TRUSTSTORE_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
 EOF
 
 chmod 600 "${ENV_FILE}" "${ADMIN_ENV_FILE}"

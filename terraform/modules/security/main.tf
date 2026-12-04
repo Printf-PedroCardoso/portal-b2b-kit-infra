@@ -51,34 +51,12 @@ resource "aws_security_group" "alb" {
 
 # 1.2 Security Group das Instâncias de Aplicação (app1 e app2)
 # Proibida porta 22 (INF-02) e proibido 0.0.0.0/0 na entrada (INF-02)
+# Nota: Todas as regras de ingress do app_sg são gerenciadas via aws_security_group_rule
+# separadas abaixo para evitar conflito com a interconexão bidirecional app_sg <-> msg_sg.
 resource "aws_security_group" "app" {
   name        = "${var.project_name}-${var.environment}-app-sg"
   description = "Controle de acesso para os servidores de aplicacao"
   vpc_id      = var.vpc_id
-
-  ingress {
-    description     = "Trafego HTTP do gateway reverso recebido exclusivamente do ALB"
-    from_port       = 8080
-    to_port         = 8080
-    protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
-  }
-
-  ingress {
-    description = "Comunicacao Kafka/Redpanda e Schema Registry entre nos de app"
-    from_port   = 18081
-    to_port     = 19092
-    protocol    = "tcp"
-    self        = true
-  }
-
-  ingress {
-    description = "Comunicacao Raft RPC do Redpanda entre nos de app (Topologia 2+1 - RFI-07, RNF-42)"
-    from_port   = 33145
-    to_port     = 33145
-    protocol    = "tcp"
-    self        = true
-  }
 
   egress {
     description = "Saida para NAT Gateway (atualizacoes e chamadas de servicos AWS)"
@@ -95,6 +73,36 @@ resource "aws_security_group" "app" {
       Role = "Application"
     }
   )
+}
+
+resource "aws_security_group_rule" "app_from_alb_http" {
+  type                     = "ingress"
+  from_port                = 8080
+  to_port                  = 8080
+  protocol                 = "tcp"
+  source_security_group_id = aws_security_group.alb.id
+  security_group_id        = aws_security_group.app.id
+  description              = "Trafego HTTP do gateway reverso recebido exclusivamente do ALB"
+}
+
+resource "aws_security_group_rule" "app_self_redpanda" {
+  type              = "ingress"
+  from_port         = 18081
+  to_port           = 19092
+  protocol          = "tcp"
+  self              = true
+  security_group_id = aws_security_group.app.id
+  description       = "Comunicacao Kafka/Redpanda e Schema Registry entre nos de app"
+}
+
+resource "aws_security_group_rule" "app_self_raft" {
+  type              = "ingress"
+  from_port         = 33145
+  to_port           = 33145
+  protocol          = "tcp"
+  self              = true
+  security_group_id = aws_security_group.app.id
+  description       = "Comunicacao Raft RPC do Redpanda entre nos de app (Topologia 2+1 - RFI-07, RNF-42)"
 }
 
 # 1.3 Security Group da Instância de Mensageria (Redpanda rp-2)

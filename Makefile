@@ -27,7 +27,7 @@ help:
 	@echo "  make down           Derruba todos os containers da stack"
 	@echo "  make ps             Exibe o status dos containers"
 	@echo "  make logs           Exibe os logs em tempo real (Ctrl+C para sair)"
-	@echo "  make init-topics    Cria/Verifica os 27 tópicos, DLTs e Schema Registry BACKWARD"
+	@echo "  make init-topics    Cria/Verifica os 28 tópicos, DLTs e Schema Registry BACKWARD"
 	@echo ""
 	@echo "  [AWS — AMBIENTE DE INTEGRAÇÃO (via scripts/aws-ops.sh)]"
 	@echo "  make aws-app1       Conecta via SSM na EC2 app1"

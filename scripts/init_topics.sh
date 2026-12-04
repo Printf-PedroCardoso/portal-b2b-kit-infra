@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 27 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
+# Script de Inicialização dos 28 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
 # Atende a: CT-E09 (15 tópicos oficiais + extensões documentadas, 3 partições),
 #           RFI-07 (replicação 3), RNF-42 (min.insync.replicas=2),
 #           RNF-43 (retenção 7d / DLT 14d), RNF-11 (max.message.bytes=262144),
@@ -69,6 +69,8 @@ TOPICS=(
   "reserva_estoque_recusada"
   # Tópicos de Compra, Demanda e Mercado (issue #9)
   "demanda_cancelada"
+  # Tópicos de Negociação e Pedidos (issue #3)
+  "pedido_temporario_solicitado"
 )
 
 DLT_TOPICS=(
@@ -140,7 +142,7 @@ if [[ "${SECURITY_PROTOCOL}" == "SASL_SSL" || "${SECURITY_PROTOCOL}" == "SASL_PL
   fi
 fi
 
-# 2. Cria/ajusta os 27 tópicos oficiais (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
+# 2. Cria/ajusta os 28 tópicos oficiais (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
 echo "==> Inicializando ${#TOPICS[@]} tópicos oficiais no Redpanda (partições=${PARTITIONS}, réplicas=${REPLICATION}, min.isr=${MIN_ISR}, retenção=7d, max.bytes=${MAX_MSG_BYTES})..."
 for topic in "${TOPICS[@]}"; do
   echo "--> Tópico: ${topic}"

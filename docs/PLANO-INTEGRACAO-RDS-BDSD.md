@@ -1,5 +1,11 @@
 # Plano de Implementação — Autonomia da Equipe de Banco de Dados no RDS (`zzMaverick/BDSD`)
 
+> [!NOTE]
+> **Status: CONCLUÍDO (Registro Histórico — implementado no commit `6e89f75`).**  
+> O upgrade do RDS para **PostgreSQL 17**, os scripts `scripts/aws-migrate-rds.sh` e `scripts/aws-init-rds.sh`, o template `docs/templates/deploy-banco-bdsd.yml` e a sincronização em `.github/workflows/deploy-infra.yml` **já estão em vigor**.  
+> - **Ajuste de implementação:** o controle de concorrência em `scripts/aws-migrate-rds.sh` utiliza lock local via `flock` (`/tmp/portal-b2b-rds-migrate.lock`) na `app1` em vez de `pg_advisory_lock`.  
+> - Para operar o fluxo atual no dia a dia, consulte o guia oficial [**`docs/GUIA-DEPLOY-BANCO.md`**](GUIA-DEPLOY-BANCO.md).
+
 ## 1. Objetivo
 Transferir 100% do controle de schema, criação de tabelas e evoluções do banco de dados (`portal_b2b`) no **Amazon RDS** para a equipe de Banco de Dados (repositório [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD)), de forma que:
 1. O RDS utilize oficialmente o SQL definido pela equipe no repositório `BDSD`.

@@ -64,13 +64,14 @@ echo "==> [5/7] Configurando diretórios da aplicação e permissões..."
 mkdir -p /opt/portal-b2b/{apps,config,logs,certs/redpanda}
 chown -R ubuntu:ubuntu /opt/portal-b2b
 
-echo "==> [6/8] Configurando rotação de logs no daemon do Docker..."
+echo "==> [6/8] Configurando log driver awslogs no daemon do Docker (RNF-29, RNF-36)..."
 cat <<EOF > /etc/docker/daemon.json
 {
-  "log-driver": "json-file",
+  "log-driver": "awslogs",
   "log-opts": {
-    "max-size": "50m",
-    "max-file": "5"
+    "awslogs-region": "${aws_region}",
+    "awslogs-group": "/aws/ec2/${project_name}/${environment}/apps",
+    "awslogs-create-group": "false"
   }
 }
 EOF

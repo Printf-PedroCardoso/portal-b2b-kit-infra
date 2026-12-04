@@ -42,7 +42,7 @@ CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega F
    • Ligue a `app2` (via GitHub Actions -> Controle Manual Stop/Start AWS -> start, ou Console EC2).
    • Aguarde ~1 min e valide SSM online:
        make aws-status
-   • Sincronize o código, segredos segregados (.env + .env.admin) e observabilidade em `app1` e `app2`:
+   • Atualize o repositório via `git pull` (`make aws-sync`) e em seguida sincronize os segredos segregados (`.env` + `.env.admin`) e observabilidade em `app1`, `app2` e `msg`:
        make aws-sync
        # Em app1 e app2 (via make aws-app1 e make aws-app2):
        sudo /opt/portal-b2b/scripts/aws-sync-env.sh <RDS_HOST> <MSG_PRIVATE_IP> <ECR_REGISTRY> us-east-2 integracao
@@ -64,7 +64,7 @@ CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega F
    • Passo 4.3 — Em `app1` e `app2`:
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app1 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app2 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
-   • Passo 4.4 — Crie/ajuste os 26 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
+   • Passo 4.4 — Crie/ajuste os 27 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
      DLTs 14d e Schema Registry BACKWARD (a partir da `app1` ou `msg`):
        KAFKA_REPLICATION_FACTOR=3 MIN_INSYNC_REPLICAS=2 /opt/portal-b2b/scripts/init_topics.sh
    • Passo 4.5 — Valide o quórum de 3 brokers e ISR=3:

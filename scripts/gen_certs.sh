@@ -83,11 +83,43 @@ openssl x509 -req \
   -extensions v3_req \
   -extfile "${CERT_DIR}/san.cnf" 2>/dev/null
 
-# 5. Truststore PKCS12 para Kafka UI (Java) — senha exclusivamente via env (RFI-14)
-openssl pkcs12 -export -nokeys \
-  -in "${CERT_DIR}/ca.crt" \
-  -out "${CERT_DIR}/truststore.p12" \
-  -passout "env:TRUSTSTORE_PASS" 2>/dev/null || true
+# 5. Truststore PKCS12 compatível com JVM (Kafka UI) — senha exclusivamente via env (RFI-14)
+rm -f "${CERT_DIR}/truststore.p12"
+if command -v keytool >/dev/null 2>&1; then
+  keytool -importcert -noprompt -trustcacerts \
+    -alias portal-b2b-ca \
+    -file "${CERT_DIR}/ca.crt" \
+    -keystore "${CERT_DIR}/truststore.p12" \
+    -storetype PKCS12 \
+    -storepass:env TRUSTSTORE_PASS >/dev/null
+elif openssl pkcs12 -help 2>&1 | grep -q -- '-jdktrust'; then
+  openssl pkcs12 -export -nokeys -jdktrust anyExtendedKeyUsage \
+    -in "${CERT_DIR}/ca.crt" \
+    -out "${CERT_DIR}/truststore.p12" \
+    -passout "env:TRUSTSTORE_PASS"
+elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  docker run --rm --entrypoint keytool \
+    -v "${CERT_DIR}:/certs" \
+    -e TRUSTSTORE_PASS="${TRUSTSTORE_PASS}" \
+    provectuslabs/kafka-ui:v0.7.2 \
+    -importcert -noprompt -trustcacerts \
+    -alias portal-b2b-ca \
+    -file /certs/ca.crt \
+    -keystore /certs/truststore.p12 \
+    -storetype PKCS12 \
+    -storepass:env TRUSTSTORE_PASS >/dev/null
+else
+  echo "    [AVISO] keytool e openssl -jdktrust indisponíveis; usando fallback openssl pkcs12 padrão." >&2
+  openssl pkcs12 -export -nokeys \
+    -in "${CERT_DIR}/ca.crt" \
+    -out "${CERT_DIR}/truststore.p12" \
+    -passout "env:TRUSTSTORE_PASS"
+fi
+
+if [[ ! -s "${CERT_DIR}/truststore.p12" ]]; then
+  echo "ERRO: Falha ao gerar truststore PKCS12 em ${CERT_DIR}/truststore.p12." >&2
+  exit 1
+fi
 
 rm -f "${CERT_DIR}/node.csr" "${CERT_DIR}/san.cnf" "${CERT_DIR}/ca.srl"
 chmod 644 "${CERT_DIR}/ca.crt" "${CERT_DIR}/node.crt" "${CERT_DIR}/node.key"

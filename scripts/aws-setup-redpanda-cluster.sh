@@ -38,6 +38,45 @@ RP_USER=$(echo "${RP_JSON}" | jq -r '.super_user')
 RP_PASS=$(echo "${RP_JSON}" | jq -r '.super_password')
 export TRUSTSTORE_PASS="${KAFKA_TRUSTSTORE_PASSWORD:-${RP_PASS}}"
 
+generate_truststore_p12() {
+  rm -f "${CERT_DIR}/truststore.p12"
+  if command -v keytool >/dev/null 2>&1; then
+    keytool -importcert -noprompt -trustcacerts \
+      -alias portal-b2b-ca \
+      -file "${CERT_DIR}/ca.crt" \
+      -keystore "${CERT_DIR}/truststore.p12" \
+      -storetype PKCS12 \
+      -storepass:env TRUSTSTORE_PASS >/dev/null
+  elif openssl pkcs12 -help 2>&1 | grep -q -- '-jdktrust'; then
+    openssl pkcs12 -export -nokeys -jdktrust anyExtendedKeyUsage \
+      -in "${CERT_DIR}/ca.crt" \
+      -out "${CERT_DIR}/truststore.p12" \
+      -passout "env:TRUSTSTORE_PASS"
+  elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    docker run --rm --entrypoint keytool \
+      -v "${CERT_DIR}:/certs" \
+      -e TRUSTSTORE_PASS="${TRUSTSTORE_PASS}" \
+      provectuslabs/kafka-ui:v0.7.2 \
+      -importcert -noprompt -trustcacerts \
+      -alias portal-b2b-ca \
+      -file /certs/ca.crt \
+      -keystore /certs/truststore.p12 \
+      -storetype PKCS12 \
+      -storepass:env TRUSTSTORE_PASS >/dev/null
+  else
+    echo "    [AVISO] keytool e openssl -jdktrust indisponíveis; usando fallback openssl pkcs12 padrão." >&2
+    openssl pkcs12 -export -nokeys \
+      -in "${CERT_DIR}/ca.crt" \
+      -out "${CERT_DIR}/truststore.p12" \
+      -passout "env:TRUSTSTORE_PASS"
+  fi
+  if [[ ! -s "${CERT_DIR}/truststore.p12" ]]; then
+    echo "ERRO: Falha ao gerar ${CERT_DIR}/truststore.p12." >&2
+    exit 1
+  fi
+  chmod 644 "${CERT_DIR}/truststore.p12"
+}
+
 echo "==> [2/4] Preparando certificados TLS em ${CERT_DIR} (RNF-20)..."
 mkdir -p "${CERT_DIR}"
 if [[ ! -f "${CERT_DIR}/ca.crt" || ! -f "${CERT_DIR}/node.crt" || ! -f "${CERT_DIR}/node.key" ]]; then
@@ -86,11 +125,8 @@ EOF
     -extensions v3_req \
     -extfile "${CERT_DIR}/san.cnf" 2>/dev/null
 
-  # Truststore PKCS12 para Kafka UI (Java) — senha exclusivamente via Secrets Manager (RFI-14)
-  openssl pkcs12 -export -nokeys \
-    -in "${CERT_DIR}/ca.crt" \
-    -out "${CERT_DIR}/truststore.p12" \
-    -passout "env:TRUSTSTORE_PASS" 2>/dev/null || true
+  # Truststore PKCS12 compatível com JVM (Kafka UI) — senha exclusivamente via Secrets Manager (RFI-14)
+  generate_truststore_p12
 
   rm -f "${CERT_DIR}/node.csr" "${CERT_DIR}/san.cnf" "${CERT_DIR}/ca.srl"
   chmod 600 "${CERT_DIR}/ca.key"
@@ -101,7 +137,6 @@ EOF
   else
     chmod 640 "${CERT_DIR}/node.key"
   fi
-  [[ -f "${CERT_DIR}/truststore.p12" ]] && chmod 644 "${CERT_DIR}/truststore.p12"
   echo "    IMPORTANTE: copie ${CERT_DIR}/{ca.crt,node.crt,node.key,truststore.p12} da EC2 msg para app1 e app2 para compartilharem a mesma CA."
 else
   # Garante permissões seguras e legíveis para o usuário não-root redpanda (UID 101) e truststore PKCS12
@@ -113,11 +148,7 @@ else
     chmod 640 "${CERT_DIR}/node.key"
   fi
   if [[ ! -f "${CERT_DIR}/truststore.p12" ]]; then
-    openssl pkcs12 -export -nokeys \
-      -in "${CERT_DIR}/ca.crt" \
-      -out "${CERT_DIR}/truststore.p12" \
-      -passout "env:TRUSTSTORE_PASS" 2>/dev/null || true
-    [[ -f "${CERT_DIR}/truststore.p12" ]] && chmod 644 "${CERT_DIR}/truststore.p12"
+    generate_truststore_p12
   fi
 fi
 

@@ -98,6 +98,27 @@ else
   fail "RFI-13.1 / RNF-21: Configuração de PgAdmin/Kafka UI incompleta"
 fi
 
+# CT-E09 / CONTRACTS.md: 27 tópicos (incluindo 15 oficiais + demanda_cancelada) e 9 DLTs em init_topics.sh
+if grep -q '"empresa_cadastrada"' scripts/init_topics.sh && grep -q '"demanda_cancelada"' scripts/init_topics.sh && grep -q '"pedidos.dlt"' scripts/init_topics.sh; then
+  ok "CT-E09: scripts/init_topics.sh declara tópicos de negócio, demanda_cancelada e DLTs"
+else
+  fail "CT-E09: scripts/init_topics.sh incompleto (verifique os 27 tópicos e 9 DLTs)"
+fi
+
+# RNF-14: docker-compose.app3.yml atualiza gateway e health-aggregator
+if grep -q 'HEALTH_SERVICES:' docker-compose.app3.yml && grep -q 'app3.conf.example' docker-compose.app3.yml; then
+  ok "RNF-14: docker-compose.app3.yml integra app3 no Gateway e no health-aggregator"
+else
+  fail "RNF-14: docker-compose.app3.yml incompleto (gateway/health-aggregator)"
+fi
+
+# RFI-05: gateway/nginx.aws.conf tem redirects sem barra final para os 7 front-ends
+if grep -q 'location = /usuarios' gateway/nginx.aws.conf && grep -q 'location = /logistica' gateway/nginx.aws.conf; then
+  ok "RFI-05: gateway/nginx.aws.conf redireciona os 7 subcaminhos de front-end"
+else
+  fail "RFI-05: gateway/nginx.aws.conf sem redirects de barra final dos front-ends"
+fi
+
 echo ""
 echo "==> 2. Validação Dinâmica (executada automaticamente se o Gateway local estiver no ar)"
 if curl -k -fsS --max-time 2 https://127.0.0.1:8443/health >/dev/null 2>&1; then
@@ -161,6 +182,91 @@ if curl -k -fsS --max-time 2 https://127.0.0.1:8443/health >/dev/null 2>&1; then
     ok "RFI-02: Balanceamento ativo-ativo confirmado (${unique_upstreams} backends distintos em 40 reqs)"
   else
     fail "RFI-02: Apenas ${unique_upstreams} backend atendeu às 40 requisições"
+  fi
+
+  # RNF-11: limite de payload HTTP > 1 MB deve retornar 413
+  payload_code=$(dd if=/dev/zero bs=1024 count=1150 2>/dev/null | curl -k -s -o /dev/null -w '%{http_code}' -X POST --data-binary @- https://127.0.0.1:8443/api/v1/pedidos || echo "000")
+  if [[ "${payload_code}" == "413" ]]; then
+    ok "RNF-11: Payload HTTP > 1 MB rejeitado com HTTP 413"
+  else
+    fail "RNF-11: Payload > 1 MB retornou HTTP ${payload_code} (esperado 413)"
+  fi
+
+  # RNF-23: rate limiting (100 req/s + burst 50 -> excedente retorna 429)
+  rate_429=$(seq 1 200 | xargs -P 40 -I{} curl -k -s -o /dev/null -w '%{http_code}\n' https://127.0.0.1:8443/api/v1/pedidos 2>/dev/null | grep -c '^429$' || true)
+  if (( rate_429 > 0 )); then
+    ok "RNF-23: Rate limiting ativo (${rate_429} respostas HTTP 429 em rajada de 200 reqs)"
+  else
+    fail "RNF-23: Nenhuma resposta HTTP 429 observada na rajada de 200 reqs"
+  fi
+
+  # RNF-21: ferramentas administrativas restritas a 127.0.0.1 e Kafka UI com login
+  if command -v docker >/dev/null 2>&1; then
+    admin_bind_ok=true
+    for cname in portal-b2b-pgadmin portal-b2b-kafka-ui portal-b2b-uptime-kuma; do
+      if docker ps --format '{{.Names}}' | grep -qx "${cname}"; then
+        bindings=$(docker port "${cname}" 2>/dev/null || true)
+        if echo "${bindings}" | grep -qE '0\.0\.0\.0:|:::'; then
+          fail "RNF-21: Container ${cname} exposto fora de 127.0.0.1 (${bindings})"
+          admin_bind_ok=false
+        fi
+      fi
+    done
+    ${admin_bind_ok} && ok "RNF-21: Ferramentas administrativas restritas a 127.0.0.1"
+  fi
+  kui_code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/ || echo "000")
+  if [[ "${kui_code}" == "302" || "${kui_code}" == "401" ]]; then
+    ok "RNF-21 / RFI-13.2: Kafka UI exige autenticação (HTTP ${kui_code})"
+  else
+    fail "RNF-21 / RFI-13.2: Kafka UI retornou HTTP ${kui_code} (esperado 302/401 de login)"
+  fi
+
+  # RFI-07 / RNF-20 / RNF-42 / RNF-43 / CT-E07 / CT-E09: Redpanda 3 brokers, TLS/SASL, ISR e Schema Registry BACKWARD
+  if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -qx 'portal-b2b-rp-0'; then
+    RP_USER_CHK="admin"
+    RP_PASS_CHK=""
+    if [[ -f .env ]]; then
+      RP_USER_CHK=$(grep -E '^REDPANDA_SUPERUSER=' .env | head -n1 | cut -d= -f2- | tr -d '\r' || echo "admin")
+      RP_PASS_CHK=$(grep -E '^REDPANDA_SUPERUSER_PASSWORD=' .env | head -n1 | cut -d= -f2- | tr -d '\r' || true)
+    fi
+
+    # RNF-20: conexão sem TLS deve ser recusada
+    if docker exec portal-b2b-rp-0 rpk cluster info --brokers rp-0:9092 --fetch-timeout 3s >/dev/null 2>&1; then
+      fail "RNF-20: Redpanda aceitou conexão PLAINTEXT sem TLS/SASL"
+    else
+      ok "RNF-20: Redpanda recusou conexão sem TLS/SASL"
+    fi
+
+    if [[ -n "${RP_PASS_CHK}" ]]; then
+      broker_count=$(docker exec portal-b2b-rp-0 rpk cluster info \
+        --brokers rp-0:9092,rp-1:9092,rp-2:9092 \
+        --tls-enabled --tls-truststore /etc/redpanda/certs/ca.crt \
+        --user "${RP_USER_CHK}" --password "${RP_PASS_CHK}" --sasl-mechanism SCRAM-SHA-256 2>/dev/null \
+        | awk '/^BROKERS/{f=1;next} /^CLUSTER/{f=0} f && /^[0-9]+/{c++} END{print c+0}')
+      if (( broker_count == 3 )); then
+        ok "RFI-07 / RNF-42: Cluster Redpanda saudável com 3 brokers via TLS+SCRAM-SHA-256"
+      else
+        fail "RFI-07 / RNF-42: Esperado 3 brokers Redpanda, encontrados ${broker_count}"
+      fi
+
+      topic_desc=$(docker exec portal-b2b-rp-0 rpk topic describe pedido_criado -c \
+        --brokers rp-0:9092 --tls-enabled --tls-truststore /etc/redpanda/certs/ca.crt \
+        --user "${RP_USER_CHK}" --password "${RP_PASS_CHK}" --sasl-mechanism SCRAM-SHA-256 2>/dev/null || true)
+      if echo "${topic_desc}" | grep -q 'min.insync.replicas[[:space:]]*2' \
+        && echo "${topic_desc}" | grep -q 'retention.ms[[:space:]]*604800000' \
+        && echo "${topic_desc}" | grep -q 'max.message.bytes[[:space:]]*262144'; then
+        ok "RNF-11 / RNF-42 / RNF-43: Tópico pedido_criado com min.isr=2, retenção=7d e max.bytes=256KB"
+      else
+        fail "RNF-11 / RNF-42 / RNF-43: Parâmetros de tópico divergentes em pedido_criado"
+      fi
+    fi
+
+    sr_compat=$(curl -fsS --max-time 3 http://127.0.0.1:18081/config 2>/dev/null || true)
+    if echo "${sr_compat}" | grep -q 'BACKWARD'; then
+      ok "CT-E07: Schema Registry configurado com compatibilidade BACKWARD"
+    else
+      fail "CT-E07: Schema Registry não retornou BACKWARD (${sr_compat})"
+    fi
   fi
 else
   echo "  [INFO] Stack local não está em execução; apenas verificações estáticas foram rodadas."

@@ -63,3 +63,9 @@ variable "certificate_arn" {
   description = "ARN do certificado ACM validado (opcional; se vazio gera autoassinado no ACM — INF-03)"
   default     = ""
 }
+
+variable "dba_usernames" {
+  type        = list(string)
+  description = "Sufixos dos usuarios IAM da equipe de Banco de Dados (ex: [\"dba\"] ou [\"dba-joao\", \"dba-maria\"])"
+  default     = ["dba"]
+}

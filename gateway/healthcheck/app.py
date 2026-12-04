@@ -15,7 +15,6 @@ import concurrent.futures
 import json
 import os
 import socket
-import ssl
 import time
 import urllib.error
 import urllib.request
@@ -138,26 +137,38 @@ def check_services_active_active(spec: str, instance_filter: str = "") -> Tuple[
     details: Dict[str, Any] = {}
     all_ok = True
 
+    expected_services: List[str] = []
     tasks = []
     for entry in entries:
         svc_name, targets_str = entry.split(":", 1)
+        expected_services.append(svc_name)
         targets = [t.strip() for t in targets_str.split("|") if t.strip()]
         if instance_filter:
             targets = [t for t in targets if t.startswith(f"{instance_filter}-")]
         for target in targets:
             tasks.append((svc_name, target))
 
-    results_by_svc: Dict[str, Dict[str, Any]] = {}
+    if not expected_services or not tasks:
+        detail = (
+            f"Nenhum serviço configurado para a instância '{instance_filter}'"
+            if instance_filter
+            else "Nenhum serviço configurado em HEALTH_SERVICES"
+        )
+        return False, {"_config": {"status": "DOWN", "detail": detail}}
+
+    results_by_svc: Dict[str, Dict[str, Any]] = {svc: {} for svc in expected_services}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(tasks))) as pool:
         future_map = {pool.submit(check_http_ready, target): (svc, target) for svc, target in tasks}
         for future in concurrent.futures.as_completed(future_map):
             svc, target = future_map[future]
             ok, detail = future.result()
-            results_by_svc.setdefault(svc, {})[target] = {"status": "UP" if ok else "DOWN", "detail": detail}
+            results_by_svc[svc][target] = {"status": "UP" if ok else "DOWN", "detail": detail}
 
     for svc, replicas in results_by_svc.items():
-        if instance_filter:
-            svc_ok = all(r["status"] == "UP" for r in replicas.values()) and len(replicas) > 0
+        if not replicas:
+            svc_ok = False
+        elif instance_filter:
+            svc_ok = all(r["status"] == "UP" for r in replicas.values())
         else:
             # Em modo ativo-ativo no gateway unificado local, basta >= 1 instância saudável por serviço
             svc_ok = any(r["status"] == "UP" for r in replicas.values())

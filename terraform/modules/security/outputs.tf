@@ -43,3 +43,19 @@ output "aws_account_id" {
   description = "ID da conta AWS atual"
   value       = data.aws_caller_identity.current.account_id
 }
+
+output "dba_iam_usernames" {
+  description = "Nomes completos dos usuarios IAM criados para a equipe de Banco de Dados"
+  value       = { for k, u in aws_iam_user.dba : k => u.name }
+}
+
+output "dba_access_key_ids" {
+  description = "Access Key IDs dos usuarios IAM da equipe de BD (para AWS CLI / SSM Port Forwarding)"
+  value       = { for k, ak in aws_iam_access_key.dba : k => ak.id }
+}
+
+output "dba_secret_access_keys" {
+  description = "Secret Access Keys dos usuarios IAM da equipe de BD (para AWS CLI / SSM Port Forwarding)"
+  value       = { for k, ak in aws_iam_access_key.dba : k => ak.secret }
+  sensitive   = true
+}

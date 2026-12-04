@@ -46,11 +46,13 @@ module "network" {
 
 # 2. Módulo de Segurança (Security Groups & IAM)
 module "security" {
-  source       = "../../modules/security"
-  environment  = local.environment
-  project_name = var.project_name
-  vpc_id       = module.network.vpc_id
-  tags         = local.standard_tags
+  source            = "../../modules/security"
+  environment       = local.environment
+  project_name      = var.project_name
+  vpc_id            = module.network.vpc_id
+  enable_dba_access = true
+  dba_usernames     = var.dba_usernames
+  tags              = local.standard_tags
 }
 
 # 3. Módulo de Segredos (RNF-19, RNF-25)

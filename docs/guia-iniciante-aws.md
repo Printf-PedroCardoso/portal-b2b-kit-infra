@@ -202,13 +202,14 @@ cp terraform.tfvars.example terraform.tfvars
 ```
 Abra o arquivo `terraform.tfvars` em seu editor favorito (VS Code, Nano ou Vim) e defina senhas seguras para o banco de dados e JWT:
 ```hcl
-aws_region        = "us-east-2"
-project_name      = "portal-b2b"
-domain_name       = "integracao.b2b.local"
-db_admin_password = "MinhaSenhaSuperForteDB123!#"
-db_ddl_password   = "MinhaSenhaDDLMigrations123!#"
-jwt_secret_key    = "chave-secreta-jwt-super-segura-de-32-bytes"
-alert_email       = "seu-email@gmail.com"
+aws_region              = "us-east-2"
+project_name            = "portal-b2b"
+domain_name             = "integracao.b2b.local"
+db_admin_password       = "MinhaSenhaSuperForteDB123!#"
+db_ddl_password         = "MinhaSenhaDDLMigrations123!#"
+jwt_secret_key          = "chave-secreta-jwt-super-segura-de-32-bytes"
+alert_email             = "seu-email@gmail.com"
+additional_alert_emails = ["outro-email@exemplo.com"]
 ```
 
 ### Passo 3: Inicializar o Terraform
@@ -238,7 +239,7 @@ O terminal solicitará:
 `Do you want to perform these actions?`  
 Digite: `yes` e pressione Enter.
 
-O processo levará entre 5 e 10 minutos (o RDS PostgreSQL Multi-AZ é o componente que mais demora, pois provisiona duas instâncias de banco em zonas físicas distintas com replicação síncrona).
+O processo levará entre 5 e 10 minutos (o RDS PostgreSQL 17 é o componente que mais demora; em `integracao` ele nasce com `multi_az = false` para economia de créditos, enquanto em `hml` e `prod` sobe em modo Multi-AZ com replicação síncrona entre duas zonas físicas distintas).
 
 Ao concluir, você verá a mensagem verde:
 `Apply complete! Resources: 35 added, 0 changed, 0 destroyed.`
@@ -275,10 +276,11 @@ docker compose version
 exit
 ```
 
-### 3. Verificar o RDS Multi-AZ no Console
+### 3. Verificar o RDS PostgreSQL 17 no Console
 No Console da AWS, acesse o serviço **RDS** $\rightarrow$ **Databases** $\rightarrow$ selecione `portal-b2b-integracao-rds`.  
 Verifique:
-- **Multi-AZ:** Yes (Sim)
+- **Engine:** PostgreSQL 17
+- **Multi-AZ:** `No` no modo econômico de `integracao` (`Yes` em `hml`/`prod` ou após aplicar o roteiro de [`checklist_producao.txt`](../checklist_producao.txt))
 - **Publicly Accessible:** No (Não)
 - **Status:** Available (Disponível)
 
@@ -288,8 +290,9 @@ Verifique:
 
 O projeto foi rigorosamente desenhado para custar menos de US$ 500 por mês (RES-03) rodando ininterruptamente. No entanto, para laboratórios e estudos acadêmicos, **você não precisa deixar as máquinas ligadas 24 horas por dia!**
 
-### 8.1 Alertas Automáticos com o AWS Budgets (INF-10)
-O módulo `budgets` provisionado automaticamente pelo Terraform configura um teto de US$ 500/mês. Se os gastos projetados ou reais atingirem 80% (US$ 400), a AWS enviará um e-mail de alerta para o endereço configurado na variável `alert_email`.
+### 8.1 Alertas Automáticos com o AWS Budgets (INF-10) e Desligamento Programado
+- O módulo `budgets` provisionado automaticamente pelo Terraform configura um teto de US\$ 500/mês, enviando alertas ao atingir 80% do gasto real (US\$ 400) ou 100% do gasto projetado para `alert_email` e `additional_alert_emails`.
+- No ambiente `integracao`, o módulo `scheduler` (**AWS EventBridge Scheduler**) desliga automaticamente as EC2 e o RDS às **00:00 BRT** e religa o ambiente pela manhã (**09:50–09:58 BRT**, mantendo apenas `app1` ativa em modo econômico). Para pausar ou religar manualmente fora do horário sem destruir o ambiente, use o workflow **Actions → Controle Manual Stop/Start AWS (Integracao)** (`.github/workflows/schedule-stop-start.yml`).
 
 ### 8.2 A Rotina de "Fim de Expediente" (Como Gastar Praticamente Zero)
 Ao terminar seus testes ou estudos do dia:
@@ -371,11 +374,11 @@ Abaixo listamos as mensagens de erro mais frequentes enfrentadas por quem está 
 
 ### Erro 6: `Error: InvalidParameterValue: The parameter group family does not match`
 - **O que significa:** O Parameter Group do RDS configurado no Terraform pertence a uma versão diferente da engine informada.
-- **Causa típica:** Tentar usar uma família `postgres15` com uma instância configurada para `engine_version = "16"` (ou fixar uma versão *minor* descontinuada pela AWS, como `"16.3"`).
+- **Causa típica:** Tentar usar uma família `postgres16` com uma instância configurada para `engine_version = "17"` (ou fixar uma versão *minor* descontinuada pela AWS).
 - **Solução:**
-  No arquivo `modules/rds/main.tf`, assegure-se de que a família seja `postgres16`:
+  No arquivo `modules/rds/main.tf`, assegure-se de que a família corresponda à versão major configurada (`postgres17`):
   ```hcl
-  family = "postgres16"
+  family = "postgres17"
   ```
 
 ---
@@ -426,4 +429,4 @@ Abaixo listamos as mensagens de erro mais frequentes enfrentadas por quem está 
 
 Parabéns! Agora você compreende a lógica, os comandos, a governança de custos e a resolução de problemas em ambientes de nuvem com Terraform.
 
-Quando estiver pronto para ver os 9 microsserviços, o cluster Redpanda (18 tópicos), o Redis e as interfaces rodando juntos na sua máquina local com um único comando, siga o guia rápido no [**`README.md`**](../README.md) da raiz do repositório!
+Quando estiver pronto para ver os 9 microsserviços, o cluster Redpanda (**27 tópicos + 9 DLTs**), o PostgreSQL 17 (`BDSD`), o Redis e as interfaces rodando juntos na sua máquina local com um único comando, siga o guia rápido no [**`README.md`**](../README.md) da raiz do repositório!

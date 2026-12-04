@@ -37,6 +37,10 @@ x-app3-healthcheck: &app3-healthcheck
   start_period: 15s
 
 services:
+  health-aggregator:
+    environment:
+      HEALTH_SERVICES: "usuarios:app1-usuarios:8101|app2-usuarios:8101|app3-usuarios:8101,produtos:app1-produtos:8102|app2-produtos:8102|app3-produtos:8102,fornecimentos:app1-fornecimentos:8103|app2-fornecimentos:8103|app3-fornecimentos:8103,demanda:app1-demanda:8104|app2-demanda:8104|app3-demanda:8104,mercado:app1-mercado:8105|app2-mercado:8105|app3-mercado:8105,negociacao:app1-negociacao:8106|app2-negociacao:8106|app3-negociacao:8106,pedidos:app1-pedidos:8107|app2-pedidos:8107|app3-pedidos:8107,logistica:app1-logistica:8108|app2-logistica:8108|app3-logistica:8108,transportadoras:app1-transportadoras:8109|app2-transportadoras:8109|app3-transportadoras:8109"
+
   gateway:
     volumes:
       - ./gateway/upstreams/app3.conf.example:/etc/nginx/upstreams/default.conf:ro

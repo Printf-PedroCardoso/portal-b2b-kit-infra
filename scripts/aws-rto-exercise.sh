@@ -28,13 +28,17 @@ AWS_REGION="us-east-2"
 MODE="dry-run"
 RTO_LIMIT_SECONDS=3600 # 60 minutos (RNF-37)
 OPERATOR="${USER:-equipe-infraestrutura}"
+REPO_URL="${PORTAL_REPO_URL:-$(git -C "${REPO_ROOT}" remote get-url origin 2>/dev/null || echo 'https://github.com/Printf-PedroCardoso/portal-b2b-kit-infra.git')}"
+TAGS_FILE_INPUT=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --env)      ENVIRONMENT="${2:?Informe --env <hml|integracao|prod>}"; shift 2 ;;
-    --region)   AWS_REGION="${2:?Informe --region <aws-region>}"; shift 2 ;;
-    --mode)     MODE="${2:?Informe --mode <dry-run|rebuild-app|full-env>}"; shift 2 ;;
-    --operator) OPERATOR="${2:?Informe --operator <nome>}"; shift 2 ;;
+    --env)       ENVIRONMENT="${2:?Informe --env <hml|integracao|prod>}"; shift 2 ;;
+    --region)    AWS_REGION="${2:?Informe --region <aws-region>}"; shift 2 ;;
+    --mode)      MODE="${2:?Informe --mode <dry-run|rebuild-app|full-env>}"; shift 2 ;;
+    --operator)  OPERATOR="${2:?Informe --operator <nome>}"; shift 2 ;;
+    --repo-url)  REPO_URL="${2:?Informe --repo-url <url-git>}"; shift 2 ;;
+    --tags-file) TAGS_FILE_INPUT="${2:?Informe --tags-file <caminho-.env.tags>}"; shift 2 ;;
     -h|--help)
       sed -n '2,23p' "$0"
       exit 0
@@ -175,21 +179,188 @@ P_END_UTC="$(now_utc)"; P_END_EP="$(now_epoch)"
 record_phase "T3 — Cluster Redpanda e Redis" "${P_START_UTC}" "${P_END_UTC}" "${P_START_EP}" "${P_END_EP}" "${P3_STATUS}" "${P3_EVID}"
 
 # ------------------------------------------------------------------------------
+# Helpers SSM para bootstrap automatizado pós-reconstrução das EC2 (T4 -> T5)
+# ------------------------------------------------------------------------------
+get_app_instance_id() {
+  local node_label="$1"
+  aws ec2 describe-instances \
+    --region "${AWS_REGION}" \
+    --filters \
+      "Name=tag:Ambiente,Values=${ENVIRONMENT}" \
+      "Name=tag:Role,Values=Application" \
+      "Name=tag:Node,Values=${node_label}" \
+      "Name=instance-state-name,Values=running" \
+    --query "Reservations[0].Instances[0].InstanceId" \
+    --output text 2>/dev/null || echo "None"
+}
+
+wait_ssm_online() {
+  local instance_id="$1" node_label="$2"
+  echo "    [${node_label}] Aguardando SSM Agent online em ${instance_id}..."
+  for _ in $(seq 1 60); do
+    local ping_status
+    ping_status=$(aws ssm describe-instance-information \
+      --region "${AWS_REGION}" \
+      --filters "Key=InstanceIds,Values=${instance_id}" \
+      --query "InstanceInformationList[0].PingStatus" \
+      --output text 2>/dev/null || echo "None")
+    if [[ "${ping_status}" == "Online" ]]; then
+      echo "    [${node_label}] SSM Online (${instance_id})."
+      return 0
+    fi
+    sleep 10
+  done
+  echo "ERRO: Timeout aguardando SSM Online em ${node_label} (${instance_id})." >&2
+  return 1
+}
+
+run_ssm_shell() {
+  local instance_id="$1" node_label="$2" comment="$3" script_body="$4"
+  local params_json cmd_id status
+  params_json=$(jq -nc --arg cmd "${script_body}" '{commands: [$cmd]}')
+  cmd_id=$(aws ssm send-command \
+    --region "${AWS_REGION}" \
+    --document-name "AWS-RunShellScript" \
+    --instance-ids "${instance_id}" \
+    --comment "${comment}" \
+    --parameters "${params_json}" \
+    --query "Command.CommandId" \
+    --output text)
+
+  for _ in $(seq 1 90); do
+    status=$(aws ssm get-command-invocation \
+      --region "${AWS_REGION}" \
+      --command-id "${cmd_id}" \
+      --instance-id "${instance_id}" \
+      --query "Status" --output text 2>/dev/null || echo "Pending")
+    if [[ "${status}" != "Pending" && "${status}" != "InProgress" && "${status}" != "Delayed" ]]; then
+      break
+    fi
+    sleep 10
+  done
+
+  if [[ "${status}" != "Success" ]]; then
+    echo "ERRO: Comando SSM falhou em ${node_label} (${instance_id}) com status=${status}:" >&2
+    aws ssm get-command-invocation \
+      --region "${AWS_REGION}" \
+      --command-id "${cmd_id}" \
+      --instance-id "${instance_id}" \
+      --query "StandardErrorContent" --output text >&2 || true
+    return 1
+  fi
+}
+
+bootstrap_app_nodes() {
+  local saved_tags_b64="$1"
+  local rds_endpoint rds_host msg_ip ecr_registry
+  rds_endpoint=$(cd "${TF_DIR}" && terraform output -raw rds_endpoint)
+  rds_host="${rds_endpoint%%:*}"
+  msg_ip=$(cd "${TF_DIR}" && terraform output -raw msg_instance_private_ip)
+  ecr_registry=$(cd "${TF_DIR}" && terraform output -raw ecr_registry_url)
+
+  for node_label in app1 app2; do
+    local inst_id=""
+    for _ in $(seq 1 30); do
+      inst_id="$(get_app_instance_id "${node_label}")"
+      if [[ -n "${inst_id}" && "${inst_id}" != "None" ]]; then
+        break
+      fi
+      sleep 5
+    done
+    if [[ -z "${inst_id}" || "${inst_id}" == "None" ]]; then
+      echo "ERRO: EC2 ${node_label} não encontrada em estado running após provisionamento." >&2
+      return 1
+    fi
+
+    wait_ssm_online "${inst_id}" "${node_label}"
+
+    local bootstrap_cmd
+    bootstrap_cmd=$(cat <<EOF
+set -euo pipefail
+echo "==> [${node_label}] Aguardando término do cloud-init (user_data_app.sh)..."
+for _ in \$(seq 1 60); do
+  [[ -f /var/lib/cloud/instance/boot-finished ]] && break
+  sleep 10
+done
+if [[ ! -d /opt/portal-b2b/.git ]]; then
+  rm -rf /tmp/portal-b2b-clone
+  git clone --depth 1 "${REPO_URL}" /tmp/portal-b2b-clone
+  mkdir -p /opt/portal-b2b/certs/redpanda
+  cp -a /tmp/portal-b2b-clone/. /opt/portal-b2b/
+  rm -rf /tmp/portal-b2b-clone
+else
+  git -C /opt/portal-b2b pull --ff-only
+fi
+chmod +x /opt/portal-b2b/scripts/*.sh
+/opt/portal-b2b/scripts/aws-sync-env.sh "${rds_host}" "${msg_ip}" "${ecr_registry}" "${AWS_REGION}" "${ENVIRONMENT}" "${node_label}"
+/opt/portal-b2b/scripts/aws-setup-observability.sh app "${ENVIRONMENT}" "${AWS_REGION}"
+if [[ -n "${saved_tags_b64}" ]]; then
+  echo "${saved_tags_b64}" | base64 -d > /opt/portal-b2b/.env.tags
+  chmod 600 /opt/portal-b2b/.env.tags
+fi
+aws ecr get-login-password --region "${AWS_REGION}" | docker login --username AWS --password-stdin "${ecr_registry}"
+cd /opt/portal-b2b
+if [[ -s /opt/portal-b2b/.env.tags ]]; then
+  docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags pull --ignore-pull-failures || true
+  docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build
+else
+  sed -i 's|^HEALTH_STRICT_MODE=.*|HEALTH_STRICT_MODE=false|' /opt/portal-b2b/.env
+  docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build adot-collector health-aggregator gateway
+fi
+EOF
+)
+    echo "    [${node_label}] Executando bootstrap da aplicação via SSM em ${inst_id}..."
+    run_ssm_shell "${inst_id}" "${node_label}" "RTO Exercise Bootstrap (${node_label})" "${bootstrap_cmd}"
+    echo "    [${node_label}] Stack Docker Compose inicializada com sucesso."
+  done
+}
+
+# ------------------------------------------------------------------------------
 # Fase 4: Reconstrução / Verificação das EC2 de Aplicação (app1 e app2)
 # ------------------------------------------------------------------------------
 P_START_UTC="$(now_utc)"; P_START_EP="$(now_epoch)"
 echo "==> [T4] Reconstruindo/Validando EC2 de Aplicação (app1 e app2)..."
+SAVED_TAGS_B64=""
+if [[ -n "${TAGS_FILE_INPUT}" && -f "${TAGS_FILE_INPUT}" ]]; then
+  SAVED_TAGS_B64="$(base64 -w0 "${TAGS_FILE_INPUT}")"
+fi
+
 if [[ "${MODE}" == "rebuild-app" ]]; then
+  # Captura .env.tags da app1 antes da substituição para restaurar as mesmas tags imutáveis do ECR
+  if [[ -z "${SAVED_TAGS_B64}" ]]; then
+    OLD_APP1_ID="$(get_app_instance_id "app1")"
+    if [[ -n "${OLD_APP1_ID}" && "${OLD_APP1_ID}" != "None" ]]; then
+      echo "    Capturando /opt/portal-b2b/.env.tags da app1 (${OLD_APP1_ID}) antes do rebuild..."
+      CAP_CMD_ID=$(aws ssm send-command \
+        --region "${AWS_REGION}" \
+        --document-name "AWS-RunShellScript" \
+        --instance-ids "${OLD_APP1_ID}" \
+        --parameters 'commands=["if [ -s /opt/portal-b2b/.env.tags ]; then base64 -w0 /opt/portal-b2b/.env.tags; fi"]' \
+        --query "Command.CommandId" --output text 2>/dev/null || true)
+      if [[ -n "${CAP_CMD_ID}" ]]; then
+        sleep 5
+        SAVED_TAGS_B64=$(aws ssm get-command-invocation \
+          --region "${AWS_REGION}" \
+          --command-id "${CAP_CMD_ID}" \
+          --instance-id "${OLD_APP1_ID}" \
+          --query "StandardOutputContent" --output text 2>/dev/null | tr -d '[:space:]' || true)
+        [[ "${SAVED_TAGS_B64}" == "None" ]] && SAVED_TAGS_B64=""
+      fi
+    fi
+  fi
+
   (cd "${TF_DIR}" && terraform apply \
     -replace="module.compute_app.aws_instance.app[0]" \
     -replace="module.compute_app.aws_instance.app[1]" \
     -auto-approve)
+  bootstrap_app_nodes "${SAVED_TAGS_B64}"
   P4_STATUS="OK"
-  P4_EVID="app1 e app2 substituídas via terraform apply -replace e registradas no ALB Target Group"
+  P4_EVID="app1 e app2 substituídas via terraform apply -replace, provisionadas via SSM (aws-sync-env + docker-compose.aws.yml) e registradas no ALB Target Group"
 elif [[ "${MODE}" == "full-env" ]]; then
   (cd "${TF_DIR}" && terraform apply -auto-approve)
+  bootstrap_app_nodes "${SAVED_TAGS_B64}"
   P4_STATUS="OK"
-  P4_EVID="terraform apply completo concluído (app1, app2, ALB, WAF, Observability, ECR, Budgets)"
+  P4_EVID="terraform apply completo concluído + bootstrap via SSM em app1 e app2 (ALB, WAF, Observability, ECR, Budgets)"
 else
   P4_STATUS="SIMULADO"
   P4_EVID="Dry-run: rebuild das instâncias app1/app2 não executado"

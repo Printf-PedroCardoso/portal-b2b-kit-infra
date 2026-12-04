@@ -25,6 +25,8 @@ Uso: ./scripts/aws-ops.sh <comando> [opcoes]
 
 Conexao interativa (SSM Session Manager):
   ssh <app1|app2|msg>                 Abre terminal interativo na EC2
+  rds-tunnel [porta_local]            Abre tunel SSM local -> RDS:5432 (padrao: 5432)
+  rds-creds                           Exibe endpoint e credenciais do RDS (Secrets Manager)
 
 Status e monitoramento:
   status                              Status das EC2 (app1/app2/msg), SSM e RDS
@@ -41,6 +43,8 @@ Execucao remota e RDS (via SSM):
 
 Exemplos:
   ./scripts/aws-ops.sh ssh app1
+  ./scripts/aws-ops.sh rds-tunnel 5432
+  ./scripts/aws-ops.sh rds-creds
   ./scripts/aws-ops.sh ssh msg
   ./scripts/aws-ops.sh status
   ./scripts/aws-ops.sh ps
@@ -214,6 +218,95 @@ cmd_ssh() {
   exec aws ssm start-session --region "${AWS_REGION}" --target "${id}"
 }
 
+cmd_rds_tunnel() {
+  local local_port="${1:-5432}"
+  if ! command -v session-manager-plugin >/dev/null 2>&1; then
+    echo "ERRO: 'session-manager-plugin' nao esta instalado." >&2
+    echo "Instale em: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html" >&2
+    exit 1
+  fi
+
+  local id=""
+  id=$(aws ec2 describe-instances \
+    --region "${AWS_REGION}" \
+    --filters \
+      "Name=tag:Ambiente,Values=${ENVIRONMENT}" \
+      "Name=tag:Node,Values=app1" \
+      "Name=instance-state-name,Values=running" \
+    --query "Reservations[0].Instances[0].InstanceId" \
+    --output text 2>/dev/null || true)
+
+  if [[ -z "${id}" || "${id}" == "None" ]]; then
+    id=$(aws ec2 describe-instances \
+      --region "${AWS_REGION}" \
+      --filters \
+        "Name=tag:Ambiente,Values=${ENVIRONMENT}" \
+        "Name=tag:Role,Values=Application" \
+        "Name=instance-state-name,Values=running" \
+      --query "Reservations[0].Instances[0].InstanceId" \
+      --output text 2>/dev/null || true)
+  fi
+
+  if [[ -z "${id}" || "${id}" == "None" ]]; then
+    echo "ERRO: Nenhuma EC2 de aplicacao (app1/app2) em execucao no ambiente '${ENVIRONMENT}'." >&2
+    exit 1
+  fi
+
+  local rds_id="${PROJECT_NAME}-${ENVIRONMENT}-rds"
+  local rds_host
+  rds_host=$(aws rds describe-db-instances \
+    --region "${AWS_REGION}" \
+    --db-instance-identifier "${rds_id}" \
+    --query "DBInstances[0].Endpoint.Address" \
+    --output text)
+
+  if [[ -z "${rds_host}" || "${rds_host}" == "None" ]]; then
+    echo "ERRO: Nao foi possivel obter o endpoint do RDS '${rds_id}'." >&2
+    exit 1
+  fi
+
+  local params_json
+  params_json=$(printf '{"host":["%s"],"portNumber":["5432"],"localPortNumber":["%s"]}' "${rds_host}" "${local_port}")
+
+  echo "========================================================================"
+  echo "  Tunel SSM -> Amazon RDS (${rds_id})"
+  echo "========================================================================"
+  echo "  Ponte EC2   : ${id}"
+  echo "  RDS Host    : ${rds_host}:5432"
+  echo "  Local       : 127.0.0.1:${local_port}"
+  echo "  Banco       : portal_b2b"
+  echo "  SSL         : OBRIGATORIO (sslmode=require)"
+  echo "  Credenciais : ./scripts/aws-ops.sh rds-creds"
+  echo "========================================================================"
+  echo "Mantenha este terminal aberto enquanto usa DBeaver / pgAdmin / psql."
+  echo ""
+
+  exec aws ssm start-session \
+    --region "${AWS_REGION}" \
+    --target "${id}" \
+    --document-name "AWS-StartPortForwardingSessionToRemoteHost" \
+    --parameters "${params_json}"
+}
+
+cmd_rds_creds() {
+  local secret_id="${PROJECT_NAME}/${ENVIRONMENT}/database"
+  echo "==> Lendo segredo '${secret_id}' na regiao ${AWS_REGION}..."
+  local raw
+  raw=$(aws secretsmanager get-secret-value \
+    --region "${AWS_REGION}" \
+    --secret-id "${secret_id}" \
+    --query "SecretString" \
+    --output text)
+
+  if command -v jq >/dev/null 2>&1; then
+    echo "${raw}" | jq .
+  elif command -v python3 >/dev/null 2>&1; then
+    echo "${raw}" | python3 -m json.tool
+  else
+    echo "${raw}"
+  fi
+}
+
 cmd_status() {
   echo "========================================================================"
   echo "  EC2 — Ambiente: ${ENVIRONMENT} (${AWS_REGION})"
@@ -372,6 +465,12 @@ main() {
   case "${subcmd}" in
     ssh|connect)
       cmd_ssh "$@"
+      ;;
+    rds-tunnel|tunnel-rds)
+      cmd_rds_tunnel "$@"
+      ;;
+    rds-creds|db-creds)
+      cmd_rds_creds
       ;;
     status)
       cmd_status

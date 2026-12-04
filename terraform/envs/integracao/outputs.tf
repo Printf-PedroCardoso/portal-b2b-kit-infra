@@ -38,3 +38,19 @@ output "ci_deployer_secret_access_key" {
   value       = module.security.ci_deployer_secret_access_key
   sensitive   = true
 }
+
+output "dba_iam_usernames" {
+  description = "Nomes dos usuarios IAM da equipe de Banco de Dados"
+  value       = module.security.dba_iam_usernames
+}
+
+output "dba_access_key_ids" {
+  description = "Access Key IDs da equipe de BD (para AWS CLI / SSM Port Forwarding)"
+  value       = module.security.dba_access_key_ids
+}
+
+output "dba_secret_access_keys" {
+  description = "Secret Access Keys da equipe de BD (use: terraform output -json dba_secret_access_keys)"
+  value       = module.security.dba_secret_access_keys
+  sensitive   = true
+}

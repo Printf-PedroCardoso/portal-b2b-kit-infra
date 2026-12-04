@@ -77,10 +77,10 @@ flowchart TB
 
       subgraph PrivateDBSubnets["Sub-redes Privadas de Banco de Dados"]
         subgraph SubnetDbA["Subnet DB 1 (us-east-2a) - 10.0.30.0/24"]
-          RDS_PRI[("RDS PostgreSQL 16 (Primário)\n- Read/Write\n- 9 Schemas Isolados\n- Storage gp3 Criptografado")]
+          RDS_PRI[("RDS PostgreSQL 17 (Primário)\n- Read/Write (Modelo BDSD)\n- 9 Roles DML Isoladas (svc_*)\n- Storage gp3 Criptografado")]
         end
         subgraph SubnetDbB["Subnet DB 2 (us-east-2b) - 10.0.31.0/24"]
-          RDS_STB[("RDS PostgreSQL 16 (Standby Multi-AZ)\n- Replicação Síncrona Física\n- Failover Automático")]
+          RDS_STB[("RDS PostgreSQL 17 (Standby Multi-AZ)\n- Replicação Síncrona Física\n- Failover Automático")]
         end
       end
 
@@ -226,19 +226,19 @@ sequenceDiagram
   2. *Topologia Híbrida 2+1:* Broker `rp-0` co-hospedado na `app1`, broker `rp-1` na `app2`, e broker `rp-2` em uma terceira EC2 dedicada em sub-rede isolada.
 - **Decisão:** Implementar a topologia 2+1. As instâncias `app1` e `app2` executam um broker cada, enquanto uma EC2 `compute_msg` dedicada executa o terceiro broker, fechando o quórum Raft e suportando a queda de qualquer nó individual sem perda de ISR.
 
-### ADR-04: Banco de Dados — RDS Multi-AZ PostgreSQL 16 vs. Instância EC2 Própria
-- **Status:** Aprovado (Conforme RES-08, INF-06, D-02)
-- **Contexto:** Necessidade de replicação síncrona física entre Zonas de Disponibilidade, RPO ≤ 5 min (RNF-38), RTO ≤ 60 min (RNF-37) e backups automáticos.
+### ADR-04: Banco de Dados — RDS Multi-AZ PostgreSQL 17 vs. Instância EC2 Própria
+- **Status:** Aprovado e Atualizado para PG 17 (Conforme RES-08, INF-06, D-02 e paridade com `zzMaverick/BDSD`)
+- **Contexto:** Necessidade de replicação síncrona física entre Zonas de Disponibilidade, RPO ≤ 5 min (RNF-38), RTO ≤ 60 min (RNF-37), backups automáticos e paridade com o PostgreSQL 17 adotado pela equipe de Banco de Dados.
 - **Alternativas Consideradas:**
   1. *PostgreSQL autogerenciado em EC2 com Patroni/streaming:* Exigiria complexidade operacional adicional, configuração manual de testemunha e manutenção de rotinas de backup.
   2. *Amazon Aurora PostgreSQL:* Custo por I/O e instância mínima mais elevado.
-  3. *Amazon RDS PostgreSQL Multi-AZ:* Provisionamento gerenciado com 1 nó primário e 1 nó standby síncrono em AZs distintas, failover automático transparente (comutação de DNS em ~30-60 s), point-in-time recovery nativo e zero perda de dados confirmados.
-- **Decisão:** Adotar RDS PostgreSQL 16 Multi-AZ (`db.t4g.medium` ou `db.t3.medium`).
+  3. *Amazon RDS PostgreSQL 17 Multi-AZ:* Provisionamento gerenciado com 1 nó primário e 1 nó standby síncrono em AZs distintas, failover automático transparente (comutação de DNS em ~30-60 s), point-in-time recovery nativo e zero perda de dados confirmados.
+- **Decisão:** Adotar RDS PostgreSQL 17 Multi-AZ (`db.t4g.medium`, `engine_version = "17"`, parameter group `postgres17` com `rds.force_ssl = 1`). *(No ambiente econômico de `integracao`, `multi_az = false` durante desenvolvimento; em `hml` e `prod`, `multi_az = true` por padrão.)*
 
-### ADR-05: Isolamento de Dados — Banco Lógico Único com 9 Schemas e Roles Segregadas
-- **Status:** Aprovado (Conforme D-02, RFI-08, RFI-09.1 a RFI-09.3)
-- **Contexto:** Atender ao isolamento de microsserviços sem ultrapassar os limites de conexões (RNF-10) e mantendo custos previsíveis.
-- **Decisão:** Criar um único banco de dados lógico `portal_b2b` contendo 9 schemas independentes (`usuarios`, `produtos`, `fornecimentos`, `demanda`, `mercado`, `negociacao`, `pedidos`, `logistica`, `transportadoras`). Cada serviço autentica-se com sua role DML correspondente (`svc_*`), sem permissão de leitura ou escrita em schemas alheios. A criação de tabelas é exclusiva da role `portal_ddl`, e a administração geral pertence à role `portal_admin`.
+### ADR-05: Modelo de Dados e Governança — Banco Lógico Único (`BDSD`) com Roles DML Dedicadas
+- **Status:** Aprovado e Atualizado (Conforme D-02, RFI-08, RFI-09.1 a RFI-09.3 e integração com [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD))
+- **Contexto:** Atender à autonomia do Grupo de Banco de Dados (`zzMaverick/BDSD`) sem ultrapassar os limites de conexões (RNF-10) e mantendo custos previsíveis.
+- **Decisão:** Manter um único banco lógico `portal_b2b` no RDS PostgreSQL 17, cuja estrutura DDL (`01_estrutura.sql`, `02_carga_perfis.sql` e evoluções incrementais em `migrations/`) é versionada e aplicada automaticamente a partir de [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD) no schema `public` (mais eventuais schemas aprovados pelo Grupo de BD). Cada um dos 9 serviços autentica-se com sua role DML dedicada (`svc_*`), preservando o isolamento lógico entre domínios e bloqueando privilégios DDL em runtime. A administração pertence a `portal_admin` (segregada em `.env.admin`) e migrações à role `portal_ddl`. *(O script legado de 9 schemas isolados é preservado apenas para histórico em `database/01-init.legacy.sql`.)*
 
 ### ADR-06: Roteamento de Borda — Application Load Balancer (ALB) + Nginx Reverso Local
 - **Status:** Aprovado (Conforme RFI-01, INF-03, D-04)
@@ -267,16 +267,16 @@ A tabela abaixo estabelece o mapeamento rastreável entre os identificadores do 
 
 | ID Requisito | Tipo de Requisito | Recurso AWS Concreto | Módulo Terraform | Descrição / Configuração Implementada |
 |---|---|---|---|---|
-| **INF-01** | Rede e Topologia | `aws_vpc`, `aws_subnet`, `aws_route_table`, `aws_nat_gateway`, `aws_eip` | `modules/network` | VPC 10.0.0.0/16 com 2 subnets públicas e 4 privadas distribuídas em 2 AZs dinâmicas (`us-east-2a`, `us-east-2b`). |
-| **INF-02** | Segurança de Rede | `aws_security_group`, `aws_security_group_rule` | `modules/security` | SGs específicos (`alb_sg`, `app_sg`, `msg_sg`, `rds_sg`). Nenhuma porta 22 aberta. RDS só aceita tráfego da `app_sg`. |
-| **INF-03** | Balanceamento e Borda | `aws_lb`, `aws_lb_listener`, `aws_lb_target_group`, `aws_route53_record` | `modules/alb` | ALB com listener 443 (certificado ACM), redirecionamento 80->443, health check profundo em `/health/ready` e DNS Route 53. |
+| **INF-01** | Rede e Topologia | `aws_vpc`, `aws_subnet`, `aws_route_table`, `aws_nat_gateway`, `aws_eip` | `modules/network` | VPC 10.0.0.0/16 com **7 subnets** (2 públicas + 5 privadas: 2 App, 1 Msg, 2 DB) distribuídas em 2 AZs dinâmicas (`us-east-2a`, `us-east-2b`). |
+| **INF-02** | Segurança de Rede | `aws_security_group`, `aws_security_group_rule` | `modules/security` | SGs específicos (`alb_sg`, `app_sg`, `msg_sg`, `rds_sg`, incluindo porta Raft `33145` e Redis `6379`). Nenhuma porta 22 aberta. RDS só aceita tráfego da `app_sg`. |
+| **INF-03** | Balanceamento e Borda | `aws_lb`, `aws_lb_listener`, `aws_lb_target_group`, `aws_route53_record` | `modules/alb` | ALB com listener 443 (certificado ACM), redirecionamento 80->443, health check profundo em `/health/ready` (via `health-aggregator`) e DNS Route 53 opcional. |
 | **INF-04** | Computação Aplicação | `aws_instance` (2x), `aws_ebs_volume` | `modules/compute_app` | 2 instâncias `t3.large` em subnets privadas de AZs distintas, gp3 50 GB criptografado por KMS, registradas no Target Group. |
-| **INF-05** | Computação Mensageria | `aws_instance` (1x), `aws_ebs_volume` | `modules/compute_msg` | 1 instância `t3.large` em subnet privada, gp3 50 GB criptografado, dedicada ao broker `rp-2` com SG `msg_sg`. |
-| **INF-06** | Banco de Dados Relacional | `aws_db_instance`, `aws_db_subnet_group` | `modules/rds` | PostgreSQL 16 Multi-AZ, `publicly_accessible = false`, `storage_encrypted = true`, backup 7 dias, auto-scaling de storage. |
+| **INF-05** | Computação Mensageria | `aws_instance` (1x), `aws_ebs_volume` | `modules/compute_msg` | 1 instância `t3.large` em subnet privada, gp3 50 GB criptografado, dedicada ao broker `rp-2` e Redis (`6379`) com SG `msg_sg`. |
+| **INF-06** | Banco de Dados Relacional | `aws_db_instance`, `aws_db_subnet_group`, `aws_db_parameter_group` | `modules/rds` | **PostgreSQL 17** (`postgres17`, `rds.force_ssl=1`), Multi-AZ (`hml`/`prod`), `publicly_accessible = false`, `storage_encrypted = true`, backup 7 dias, auto-scaling 50–200 GB. |
 | **INF-07** | Acesso Administrativo | `aws_iam_role_policy_attachment` (`AmazonSSMManagedInstanceCore`) | `modules/security` | Instâncias EC2 sem `key_name` SSH; canal administrativo exclusivo via SSM Session Manager. |
-| **INF-08** | Privilégio Mínimo IAM | `aws_iam_policy`, `aws_iam_role`, `aws_iam_instance_profile` | `modules/security` | Permissão estrita para leitura de segredos específicos no Secrets Manager, envio de logs ao CloudWatch e pull no ECR. |
-| **INF-09** | Registro de Containers | `aws_ecr_repository` | `modules/ecr` | Repositórios ECR com `image_tag_mutability = "IMMUTABLE"` e `scan_on_push = true`. |
-| **INF-10** | Controle Orçamentário | `aws_budgets_budget` | `modules/budgets` | Alerta automático via SNS/e-mail configurado para 80% do teto mensal (US$ 400 de US$ 500). |
+| **INF-08** | Privilégio Mínimo IAM | `aws_iam_policy`, `aws_iam_role`, `aws_iam_instance_profile`, `aws_iam_user` | `modules/security` (`main.tf`, `ci_cd.tf`) | Permissão estrita para EC2 (Secrets Manager, CloudWatch, X-Ray, ECR pull) e usuário `ci-deployer` para GitHub Actions (ECR push + SSM/EC2/RDS). |
+| **INF-09** | Registro de Containers | `aws_ecr_repository` | `modules/ecr` | 18 repositórios ECR com `image_tag_mutability = "IMMUTABLE"`, `scan_on_push = true` e lifecycle de 30 imagens. |
+| **INF-10** | Controle Orçamentário | `aws_budgets_budget`, `aws_scheduler_schedule` | `modules/budgets`, `modules/scheduler` | Alerta automático a 80% real / 100% forecast de US$ 500 + EventBridge Scheduler em `integracao` (stop 00:00 / start 09:50–09:58 BRT). |
 | **INF-11** | Parametrização IaC | Estrutura de diretórios `envs/` com `backend` S3 e DynamoDB | `envs/*` | Ambientes `integracao`, `hml` e `prod` isolados com tags padrão obrigatórias (`Projeto`, `Ambiente`, `Responsavel`). |
 | **INF-12** | Automação de Bootstrap | `user_data` script (cloud-init) | `modules/compute_*` | Instalação automatizada do Docker, Docker Compose, AWS CLI, `chrony` (NTP), `psql` e `unattended-upgrades`. |
 | **RNF-01** | Disponibilidade Geral | AWS Multi-AZ + ALB Target Group | `modules/alb`, `modules/compute_app`, `modules/rds` | Garantia de redundância em todas as camadas para meta ≥ 99,5% mensal. |
@@ -311,7 +311,7 @@ A estratégia de segurança de rede adota a política de "zero confiança" (*zer
 
 ### 5.3 Criptografia em Repouso e em Trânsito
 - **Em Repouso:** Volumes EBS raiz e de dados utilizam criptografia `gp3` gerenciada por chave AWS KMS. A instância RDS PostgreSQL utiliza criptografia de armazenamento via KMS. Os Log Groups do CloudWatch possuem criptografia KMS ativada com *key policy* explícita autorizando o serviço `logs.<região>.amazonaws.com`.
-- **Em Trânsito:** O tráfego externo cliente-ALB utiliza TLS 1.2 ou 1.3 obrigatório com cipher suites seguras. A comunicação das aplicações com o RDS utiliza `sslmode=require`. O tráfego entre brokers Redpanda e clientes Kafka utiliza criptografia TLS e autenticação SASL/SCRAM-SHA-256.
+- **Em Trânsito:** O tráfego externo cliente-ALB utiliza TLS 1.2 ou 1.3 obrigatório com cipher suites seguras. A comunicação das aplicações com o RDS exige `sslmode=require` (`rds.force_ssl = 1`). O tráfego entre brokers Redpanda e clientes Kafka utiliza TLS e `SASL/SCRAM-SHA-256` na PoC local e nos clusters 2+1 configurados via `scripts/aws-setup-redpanda-cluster.sh` (em `integracao` inicial, o modo padrão de `aws-sync-env.sh` permanece `PLAINTEXT` nó único até a ativação do checklist de produção).
 
 ### 5.4 Proteção de Ferramentas Administrativas
 Ferramentas de suporte operacional (PgAdmin, Kafka UI, Uptime Kuma) são configuradas nos nós EC2 para escuta restrita em `127.0.0.1` (loopback), protegidas por senhas fortes. O acesso de desenvolvedores e DBAs é efetuado através de encaminhamento de portas criptografado via AWS CLI:
@@ -344,12 +344,12 @@ flowchart LR
     RP_Metrics["Métricas Prometheus\n(Lag, ISR, Partições)"]
   end
 
-  subgraph RDS_Inst["RDS PostgreSQL 16 Multi-AZ"]
+  subgraph RDS_Inst["RDS PostgreSQL 17 Multi-AZ"]
     RDS_Metrics["Métricas de Conexões e Réplica"]
   end
 
   subgraph CloudWatchUnified["Amazon CloudWatch & X-Ray"]
-    CW_Agent["CloudWatch Agent\n(Coleta Métricas de Sistema / cAdvisor)"]
+    CW_Agent["CloudWatch Agent + Sidecar ADOT\n(Métricas EC2 / Prometheus EMF / OTLP)"]
     CW_Logs["CloudWatch Logs Group\n(Retenção: 30 dias criptografados)"]
     CW_Alarms["CloudWatch Alarms\n- CPU > 80%\n- Kafka Lag > 1000\n- Status RDS Replica"]
     XRay["AWS X-Ray\n(Rastreamento Distribuído)"]
@@ -382,7 +382,7 @@ flowchart LR
 - **Retenção:** 30 dias obrigatórios em AWS CloudWatch Log Groups com KMS (RNF-36).
 
 ### 6.2 Métricas e Alarmes Críticos
-1. **Saúde de Instância e Falhas:** Alarme de `UnhealthyHostCount >= 1` no Target Group do ALB por mais de 15 segundos (dispara failover e alerta aos engenheiros).
+1. **Saúde de Instância e Falhas:** O Target Group do ALB detecta instância indisponível em ≤ 15 s (intervalo 5 s × 3 falhas consecutivas em `/health/ready`) e aciona o failover automático; o alarme CloudWatch `UnHealthyHostCount >= 1` (período de 60 s) notifica a equipe via SNS.
 2. **Consumer Lag do Redpanda:** Monitoramento da defasagem de consumo por grupo (`consumer_lag`). Alarme configurado para `lag > 1000` por mais de 2 minutos (RNF-33).
 3. **Conexões PostgreSQL:** Alarme disparado se conexões ativas excederem 80 (limite operacional de 90 conexões com pool de 5 por serviço, RNF-10).
 4. **Alerta de Custo:** Alarme do AWS Budgets configurado para disparar notificação com 80% do teto mensal (US$ 400).
@@ -412,7 +412,7 @@ $$\text{Rede} \longrightarrow \text{RDS PostgreSQL} \longrightarrow \text{Redpan
 flowchart TD
   Step1["1. Declaração do Incidente\n(Líder de Infraestrutura assume o comando)"] --> Step2["2. Restauração da Rede (VPC, Subnets, SGs, Rotas)\n`terraform apply -target=module.network`"]
   Step2 --> Step3["3. Restauração do RDS Multi-AZ\nPoint-in-Time Recovery ou Snapshot Recente\nValidação de Schemas e Roles"]
-  Step3 --> Step4["4. Restauração do Cluster Redpanda e Redis\nSubida dos 3 brokers (rp-0, rp-1, rp-2) e Redis\nCriação dos 18 tópicos e validação do ISR=3"]
+  Step3 --> Step4["4. Restauração do Cluster Redpanda e Redis\nSubida dos 3 brokers (rp-0, rp-1, rp-2) e Redis\nCriação dos 27 tópicos + 9 DLTs e validação do ISR=3"]
   Step4 --> Step5["5. Deploy das Instâncias de Aplicação\nExecução dos Jobs de Migração (portal_ddl)\nSubida dos 9 microsserviços e 7 front-ends"]
   Step5 --> Step6["6. Habilitação do ALB e Verificação de Borda\nChecagem profunda /health/ready\nLiberação do DNS Route 53"]
   Step6 --> Step7["7. Encerramento do Incidente e Post-Mortem\nEmissão de relatório técnico"]
@@ -442,7 +442,7 @@ flowchart TD
      ```bash
      rpk cluster info --brokers localhost:19092
      ```
-   - Executar o job de criação e verificação dos **26 tópicos oficiais** (15 de negócio de `CT-E09` + 11 extensões documentadas em `CONTRACTS.md`) com fator de replicação 3, `min.insync.replicas=2`, `max.message.bytes=262144`, Schema Registry em modo `BACKWARD` e TLS + SASL/SCRAM-SHA-256 via `scripts/aws-setup-redpanda-cluster.sh` e `scripts/init_topics.sh`, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
+   - Executar o job de criação e verificação dos **27 tópicos oficiais** (15 de negócio de `CT-E09` + 12 extensões documentadas em `CONTRACTS.md`) com fator de replicação 3, `min.insync.replicas=2`, `max.message.bytes=262144`, Schema Registry em modo `BACKWARD` e TLS + SASL/SCRAM-SHA-256 via `scripts/aws-setup-redpanda-cluster.sh` e `scripts/init_topics.sh`, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
 5. **Deploy das Aplicações e Migrações:**
    - Executar os jobs de migração do repositório `zzMaverick/BDSD` via `scripts/aws-init-rds.sh` / `scripts/aws-migrate-rds.sh`.
    - Inicializar os containers de aplicação via `scripts/deploy.sh` (PoC local) ou `docker-compose.aws.yml --profile redpanda-cluster` + CI/CD rolling update (`app1` → `app2`, `RFI-15`).
@@ -480,8 +480,8 @@ Para comprovar objetivamente o requisito **RNF-37 (RTO ≤ 60 min)** em ambiente
 
 #### Registro Formal de Decisões e Desvios Técnicos (`R6`, Seção 14):
 - **Região AWS `us-east-2` vs `us-east-1` (`RES-02`):** adotada `us-east-2` (Ohio) por restrição de SCP da conta AWS acadêmica, preservando a mesma tabela de preços de `us-east-1` e o orçamento de US$ 500/mês.
-- **PostgreSQL 17 vs 16 (`INF-06`, `RES-08`):** atualizado para PostgreSQL 17 (RDS e local) em comum acordo com o Grupo de Banco de Dados para paridade com `zzMaverick/BDSD`.
-- **26 Tópicos no Redpanda vs 15 (`CT-E09`):** os 15 tópicos oficiais de negócio permanecem integralmente criados com 3 partições e RF=3, acrescidos de 11 tópicos operacionais solicitados pelas equipes (issues #2, #5 e #8), todos documentados em `CONTRACTS.md`.
+- **PostgreSQL 17 + Modelo `BDSD` (`public`) vs PG 16 / 9 Schemas (`INF-06`, `RES-08`, `D-02`):** atualizado para PostgreSQL 17 (RDS e local `postgres:17.6-alpine`) com estrutura física gerenciada pelo Grupo de Banco de Dados em [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD) (schema `public` + `migrations/` versionadas), mantendo as 9 roles DML dedicadas (`svc_*`) e o isolamento lógico por domínio. O script legado de 9 schemas permanece arquivado em `database/01-init.legacy.sql`.
+- **27 Tópicos no Redpanda vs 15 (`CT-E09`):** os 15 tópicos oficiais de negócio permanecem integralmente criados com 3 partições e RF=3, acrescidos de 12 tópicos operacionais solicitados pelas equipes (issues #2, #5, #8 e #9), todos documentados em `CONTRACTS.md`.
 - **Demarcação de Jurisdição da Infraestrutura:** formalizada em [`docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`](JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md) e na Seção 4.3 de [`docs/03-REQUISITOS-PORTAL-B2B-v1.0.md`](03-REQUISITOS-PORTAL-B2B-v1.0.md).
 
 ---
@@ -497,18 +497,18 @@ A estimativa considera operação contínua (730 horas/mês) na região `us-east
 | **EC2 Aplicação** | `t3.large` On-Demand (2 vCPU, 8 GB RAM) | 2 | US$ 60,74 | US$ 121,48 | Instâncias `app1` e `app2` ativas ininterruptamente. |
 | **EC2 Mensageria** | `t3.large` On-Demand (2 vCPU, 8 GB RAM) | 1 | US$ 60,74 | US$ 60,74 | Hospedagem do broker `rp-2` dedicado. |
 | **Armazenamento EBS** | EBS `gp3` 50 GB criptografado (3000 IOPS, 125 MB/s) | 3 | US$ 4,00 (US$ 0,08/GB) | US$ 12,00 | 50 GB para cada uma das 3 instâncias EC2. |
-| **RDS PostgreSQL** | `db.t4g.medium` Multi-AZ (2 vCPU, 4 GB RAM) | 1 | US$ 106,58 | US$ 106,58 | PostgreSQL 16 com nó standby em AZ distinta. |
-| **Armazenamento RDS** | Armazenamento gp3 Multi-AZ 50 GB | 1 | US$ 11,50 (US$ 0,23/GB Multi-AZ) | US$ 11,50 | Espaço inicial com expansão automática. |
+| **RDS PostgreSQL** | `db.t4g.medium` Multi-AZ (2 vCPU, 4 GB RAM) | 1 | US$ 106,58 | US$ 106,58 | PostgreSQL 17 com nó standby em AZ distinta (`hml`/`prod`). |
+| **Armazenamento RDS** | Armazenamento gp3 Multi-AZ 50 GB | 1 | US$ 11,50 (US$ 0,23/GB Multi-AZ) | US$ 11,50 | Espaço inicial com expansão automática até 200 GB. |
 | **RDS Backups** | Armazenamento de Backup Adicional | 50 GB | US$ 0,095/GB | US$ 4,75 | Retenção contínua de 7 dias (além do free tier de storage). |
 | **Load Balancer (ALB)** | Application Load Balancer + LCUs básicas | 1 | US$ 22,50 (base + 1 LCU) | US$ 22,50 | Tráfego web com SSL offloading. |
 | **NAT Gateway** | 1 NAT Gateway em `us-east-2a` + Processamento de Dados | 1 | US$ 32,85 (base) + US$ 9,00 (dados) | US$ 41,85 | Premissa PA-01: 1 NAT compartilhado em ambiente controlado. |
-| **AWS Secrets Manager** | Segredos armazenados + Requisições de API | 10 segredos | US$ 0,40 / segredo | US$ 4,50 | Segredos por ambiente e credenciais de banco. |
+| **AWS Secrets Manager** | Segredos armazenados + Requisições de API | 4 segredos | US$ 0,40 / segredo | US$ 2,10 | `database`, `auth-jwt`, `redpanda` e `redis` por ambiente. |
 | **Amazon CloudWatch** | Logs ingeridos (10 GB) + Métricas + Alarmes | Diversos | US$ 0,50/GB logs + US$ 0,10/alarme | US$ 12,00 | 30 dias de retenção com expiração automática. |
 | **AWS WAF** | Web ACL + 2 Regras Gerenciadas + Requisições | 1 Web ACL | US$ 5,00 (ACL) + US$ 2,00 (regras) + US$ 6,00 | US$ 13,00 | Inspeção na borda contra injeções e bots. |
 | **Amazon Route 53** | Hosted Zone pública + Consultas DNS | 1 | US$ 0,50 / zona | US$ 1,50 | Roteamento do domínio para o ALB. |
 | **Amazon ECR** | Armazenamento de imagens de containers | 20 GB | US$ 0,10 / GB | US$ 2,00 | 9 serviços + 7 front-ends compilados. |
 | **Transferência de Dados** | Egress para a Internet | 100 GB | US$ 0,09 / GB | US$ 9,00 | Volume médio de tráfego de saída. |
-| **TOTAL ESTIMADO** | | | | **US$ 423,40** | **Margem de segurança: US$ 76,60 (15,3% abaixo de US$ 500)** |
+| **TOTAL ESTIMADO** | | | | **US$ 421,00** | **Margem de segurança: US$ 79,00 (15,8% abaixo de US$ 500)** |
 
 ---
 
@@ -533,11 +533,11 @@ Conforme regras **R1** e **R2**, todas as definições operacionais não explici
 - **PA-02:** A instância do RDS PostgreSQL Multi-AZ é provisionada no tipo `db.t4g.medium` (arquitetura AWS Graviton2, 2 vCPU, 4 GB RAM) oferecendo excelente relação custo/benefício, suporte a até 100 conexões simultâneas e latência reduzida.
 - **PA-03:** O roteamento de DNS público é implementado no Amazon Route 53 utilizando registros de Alias (tipo A) vinculados diretamente ao DNS estável do Application Load Balancer (ALB).
 - **PA-04:** Os 7 front-ends estáticos React/Vite são compilados em builds multi-estágio e empacotados em imagens com Nginx Alpine, executando localmente dentro das instâncias EC2 e servidos através dos subcaminhos oficiais sob o gateway reverso.
-- **PA-05:** A autenticação utiliza tokens JWT (JSON Web Token) assinados com algoritmo assimétrico RS256. A chave privada reside com exclusividade no `usuarios-service` (injetada via Secrets Manager), e a chave pública é distribuída para validação stateless nos demais serviços através do endpoint `/api/v1/usuarios/.well-known/jwks.json`.
-- **PA-06:** O Schema Registry embutido do cluster Redpanda (porta 18081) atua como fonte da verdade para o catálogo dos 15 contratos de eventos em JSON Schema.
+- **PA-05:** A autenticação oficial do Identity-Service ([`Matheus-Allvz/Identity-Service`](https://github.com/Matheus-Allvz/Identity-Service)) utiliza JWT assinado com algoritmo assimétrico RS256 e exposição da chave pública em `/.well-known/jwks.json` (roteada pelo Gateway). O segredo padrão provisionado no módulo `modules/secrets` (`auth-jwt`) e no kit local utiliza `HS256` (`jwt_secret_key`) como baseline compatível para testes locais e serviços que ainda não migraram para JWKS/RS256.
+- **PA-06:** O Schema Registry embutido do cluster Redpanda (porta 18081) opera com política `BACKWARD` cobrindo os **27 tópicos oficiais** (15 de negócio + 12 extensões documentadas em `CONTRACTS.md`).
 - **PA-07:** Para o quórum Raft do Redpanda, os nós `rp-0` e `rp-1` residem respectivamente nas instâncias `app1` e `app2`, enquanto `rp-2` opera na instância dedicada de mensageria, assegurando fator de replicação 3 e ISR mínimo de 2 (RNF-42).
-- **PA-08:** O banco de dados físico PostgreSQL contém o catálogo lógico `portal_b2b` estruturado com 9 schemas (`usuarios`, `produtos`, `fornecimentos`, `demanda`, `mercado`, `negociacao`, `pedidos`, `logistica`, `transportadoras`). Cada microsserviço conecta-se exclusivamente com sua credencial DML dedicada (`svc_*`).
-- **PA-09:** A criação e alteração de tabelas e índices é vedada em tempo de execução para os microsserviços, sendo executada unicamente por jobs efêmeros de migração (Alembic/Flyway) operando com a role privilegiada `portal_ddl` (SW-06, RFI-09.2).
+- **PA-08:** O banco físico RDS PostgreSQL 17 mantém o banco lógico único `portal_b2b`, inicializado e versionado via [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD) no schema `public` (com migrations incrementais). Cada microsserviço conecta-se com sua credencial DML dedicada (`svc_*`), respeitando o isolamento lógico entre domínios.
+- **PA-09:** A criação e alteração de tabelas e índices é vedada em tempo de execução para os microsserviços, sendo executada exclusivamente pelo pipeline de migrations do `zzMaverick/BDSD` (`scripts/aws-migrate-rds.sh` via SSM na `app1`) e pela role `portal_ddl` (SW-06, RFI-09.2).
 - **PA-10:** A trilha de auditoria (RNF-24) é persistida na tabela `audit_log` contida nos schemas críticos, onde as roles de runtime possuem apenas permissão de `INSERT`, sendo revogados `UPDATE` e `DELETE`.
 - **PA-11:** Em ambiente local (PoC), o Application Load Balancer é emulado por um container Nginx de borda escutando em `localhost:8080` (HTTP) e `localhost:8443` (HTTPS autoassinado), distribuindo requisições entre `app1` e `app2` com inserção do cabeçalho `X-Served-By`.
 - **PA-12:** A retenção de logs no CloudWatch é parametrizada em exatamente 30 dias (RNF-36) com descarte automático de eventos antigos.
@@ -552,7 +552,7 @@ Conforme regras **R1** e **R2**, todas as definições operacionais não explici
 Embora a PoC (Prova de Conceito) local em Docker Compose valide a lógica de negócio distribuída, a compatibilidade de contratos, a orquestração multi-serviços e a tolerância funcional a falhas, existem restrições fundamentais inerentes ao ambiente simulado que **apenas a infraestrutura AWS real é capaz de provar:**
 
 1. **Alta Disponibilidade e Latência Multi-AZ Real:** Na PoC, todos os containers rodam no mesmo kernel e barramento de hardware local. A PoC não simula a latência de rede inter-AZ (0,8 ms - 2,0 ms na AWS), eventuais partições de rede reais (*network splits*) ou degradações de comutação física.
-2. **Failover de DNS e Comutação do RDS Multi-AZ:** O failover local de banco é executado via script manual ou comutação de alias de rede (`promote_replica.sh`). Na AWS, o failover do RDS envolve comutação automática de registro CNAME interno gerenciado pela AWS, perda temporária de sockets TCP e reconexão coordenada via pool de aplicações.
+2. **Failover de DNS e Comutação do RDS Multi-AZ:** O failover local de banco é de responsabilidade do Grupo de Banco de Dados (`RFI-08.2` — não empacotado neste kit de infraestrutura). Na AWS, o failover do RDS Multi-AZ envolve comutação automática de registro CNAME interno gerenciado pela AWS, perda temporária de sockets TCP e reconexão coordenada via pool de aplicações.
 3. **Escala e Throughput Real de I/O de Disco (EBS gp3):** A PoC utiliza o sistema de arquivos do sistema operacional hospedeiro. O comportamento de *burst* de IOPS, *throttling* de volume EBS gp3 a 3000 IOPS / 125 MB/s e latências de gravação síncrona do PostgreSQL e Redpanda sob carga real só podem ser aferidos na nuvem.
 4. **Comportamento sob Ataques e Regras de Borda (WAF/DDoS):** A PoC utiliza Nginx básico com `limit_req`. A eficácia contra ataques complexos de camada 7 (SQLi, XSS, bots distribuídos) depende das assinaturas atualizadas do AWS WAF e do AWS Shield Standard.
 5. **Comutação de Certificados e Ciclo de Vida ACM:** A PoC emprega certificados estáticos autoassinados com bypass de verificação (`curl -k`). O provisionamento automático, validação DNS e rotação transparente promovidos pelo AWS Certificate Manager (ACM) só existem na AWS.
@@ -575,6 +575,6 @@ Em estrito cumprimento à regra **R10**, apresenta-se a relação dos identifica
 ### IDs Não Cobertos Diretamente Nesta Etapa (Destinados à Implementação de Código)
 - *Código Terraform concreto:* Implementado em [`terraform/`](../terraform/).
 - *Implementação de APIs, Front-ends e Ambiente Local:* Implementados na raiz do repositório ([`docker-compose.yml`](../docker-compose.yml), [`services/`](../services/), [`gateway/`](../gateway/), [`frontends/`](../frontends/) — `RF-01` a `RF-18`, `SW-01` a `SW-08`, `CT-A01` a `CT-A08`, `CT-E01` a `CT-E09`).
-- *Critérios de Aceite Globais (CA):* Validados na matriz de rastreabilidade e na suíte de testes automatizados das Etapas 4 e 5.
+- *Critérios de Aceite Globais (CA) e Suíte Independente de Testes:* A validação de infraestrutura local/estática é executada via [`scripts/infra-check.sh`](../scripts/infra-check.sh); a suíte independente de testes funcionais, carga k6 e cálculo oficial de conformidade (`C`, `C_AWS`, `C_CA`) pertencem ao Grupo de Teste ([`AmandaBfa/AED---Processo-e-Artefato-SD-`](https://github.com/AmandaBfa/AED---Processo-e-Artefato-SD-)), conforme [`docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`](JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md).
 
 *(Observação: Em conformidade com a Regra R11, nenhuma nota ou porcentagem de conformidade foi atribuída nesta autoverificação).*

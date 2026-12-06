@@ -53,7 +53,7 @@ generate_truststore_p12() {
       -out "${CERT_DIR}/truststore.p12" \
       -passout "env:TRUSTSTORE_PASS"
   elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-    docker run --rm --entrypoint keytool \
+    docker run --rm --user 0:0 --entrypoint keytool \
       -v "${CERT_DIR}:/certs" \
       -e TRUSTSTORE_PASS="${TRUSTSTORE_PASS}" \
       provectuslabs/kafka-ui:v0.7.2 \
@@ -153,7 +153,117 @@ else
 fi
 
 echo "==> [3/4] Inicializando broker Redpanda no nó '${ROLE}'..."
+CFG_DIR="/opt/portal-b2b/certs/redpanda-cfg"
+mkdir -p "${CFG_DIR}"
+
+write_redpanda_yaml() {
+  local node_id="$1"
+  local my_ip="$2"
+  local is_seed="$3"
+  local seeds_block="  seed_servers: []"
+  local kafka_api_block=""
+  local adv_kafka_block=""
+  local sr_block=""
+  if [[ "${is_seed}" != "true" ]]; then
+    seeds_block=$(cat <<SEEDS
+  seed_servers:
+    - host:
+        address: ${MSG_IP}
+        port: 33145
+SEEDS
+)
+    kafka_api_block=$(cat <<KAPI
+  kafka_api:
+    - address: 0.0.0.0
+      port: 19092
+      name: external
+      authentication_method: sasl
+KAPI
+)
+    adv_kafka_block=$(cat <<AKAPI
+  advertised_kafka_api:
+    - address: ${my_ip}
+      port: 19092
+      name: external
+AKAPI
+)
+  else
+    kafka_api_block=$(cat <<KAPI
+  kafka_api:
+    - address: 127.0.0.1
+      port: 9092
+      name: internal
+      authentication_method: none
+    - address: 0.0.0.0
+      port: 19092
+      name: external
+      authentication_method: sasl
+KAPI
+)
+    adv_kafka_block=$(cat <<AKAPI
+  advertised_kafka_api:
+    - address: 127.0.0.1
+      port: 9092
+      name: internal
+    - address: ${my_ip}
+      port: 19092
+      name: external
+AKAPI
+)
+    sr_block=$(cat <<SR
+schema_registry:
+  schema_registry_api:
+    - address: 0.0.0.0
+      port: 18081
+schema_registry_client:
+  brokers:
+    - address: 127.0.0.1
+      port: 9092
+SR
+)
+  fi
+
+  cat > "${CFG_DIR}/redpanda.yaml" <<YAML
+redpanda:
+  data_directory: /var/lib/redpanda/data
+  empty_seed_starts_cluster: false
+${seeds_block}
+  node_id: ${node_id}
+  rpc_server:
+    address: 0.0.0.0
+    port: 33145
+  advertised_rpc_api:
+    address: ${my_ip}
+    port: 33145
+${kafka_api_block}
+${adv_kafka_block}
+  kafka_api_tls:
+    - name: external
+      enabled: true
+      cert_file: /etc/redpanda/certs/node.crt
+      key_file: /etc/redpanda/certs/node.key
+      truststore_file: /etc/redpanda/certs/ca.crt
+      require_client_auth: false
+  admin:
+    - address: 0.0.0.0
+      port: 9644
+  enable_sasl: true
+  superusers:
+    - ${RP_USER}
+  developer_mode: true
+${sr_block}
+rpk:
+  overprovisioned: true
+YAML
+  if [[ "$(id -u)" == "0" ]]; then
+    chown -R 101:101 "${CFG_DIR}"
+  fi
+  chmod 755 "${CFG_DIR}"
+  chmod 644 "${CFG_DIR}/redpanda.yaml"
+}
+
 if [[ "${ROLE}" == "msg" ]]; then
+  write_redpanda_yaml 2 "${MSG_IP}" "true"
   docker rm -f redpanda-rp2 portal-b2b-redpanda 2>/dev/null || true
   docker run -d \
     --name redpanda-rp2 \
@@ -169,28 +279,23 @@ if [[ "${ROLE}" == "msg" ]]; then
     -p 127.0.0.1:9644:9644 \
     -v /opt/redpanda/data:/var/lib/redpanda/data \
     -v "${CERT_DIR}:/etc/redpanda/certs:ro" \
+    -v "${CFG_DIR}:/etc/redpanda" \
     docker.redpanda.com/redpandadata/redpanda:v24.1.8 \
     redpanda start \
-      --node-id=2 \
-      --kafka-addr="external://0.0.0.0:19092" \
-      --advertise-kafka-addr="external://${MSG_IP}:19092" \
-      --schema-registry-addr="0.0.0.0:18081" \
-      --rpc-addr="0.0.0.0:33145" \
-      --advertise-rpc-addr="${MSG_IP}:33145" \
       --mode=dev-container \
       --smp=1 \
-      --memory=1G \
-      --set=redpanda.enable_sasl=true \
-      --set="redpanda.superusers=[${RP_USER}]" \
-      --set="redpanda.kafka_api_tls=[{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]"
+      --memory=1G
 
   echo "    Aguardando Admin API do Redpanda rp-2 ficar pronta..."
-  for _ in $(seq 1 20); do
+  for _ in $(seq 1 25); do
     if docker exec redpanda-rp2 curl -fsS http://127.0.0.1:9644/v1/status/ready >/dev/null 2>&1; then
       break
     fi
     sleep 2
   done
+
+  docker exec redpanda-rp2 rpk cluster config set enable_sasl true --api-urls http://127.0.0.1:9644 >/dev/null 2>&1 || true
+  docker exec redpanda-rp2 rpk cluster config set superusers "[\"${RP_USER}\"]" --api-urls http://127.0.0.1:9644 >/dev/null 2>&1 || true
 
   docker exec redpanda-rp2 rpk security user create "${RP_USER}" \
     --password "${RP_PASS}" \
@@ -297,6 +402,8 @@ else
       upsert_env "KAFKA_PASS_${env_suffix}" "${svc_pass}"
     fi
   done
+
+  write_redpanda_yaml "${NODE_ID}" "${MY_IP}" "false"
 
   cd /opt/portal-b2b
   docker compose -f docker-compose.aws.yml --profile redpanda-cluster --env-file .env --env-file .env.tags up -d redpanda-node

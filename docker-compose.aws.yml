@@ -83,21 +83,13 @@ services:
     command:
       - redpanda
       - start
-      - --node-id=${REDPANDA_NODE_ID:-0}
-      - --seeds=${MSG_PRIVATE_IP}:33145
-      - --kafka-addr=external://0.0.0.0:19092
-      - --advertise-kafka-addr=external://${NODE_PRIVATE_IP:-127.0.0.1}:19092
-      - --rpc-addr=0.0.0.0:33145
-      - --advertise-rpc-addr=${NODE_PRIVATE_IP:-127.0.0.1}:33145
       - --mode=dev-container
       - --smp=1
       - --memory=768M
-      - --set=redpanda.enable_sasl=${REDPANDA_ENABLE_SASL:-true}
-      - --set=redpanda.superusers=[${REDPANDA_SUPERUSER:-admin}]
-      - --set=redpanda.kafka_api_tls=[{name:external,enabled:true,cert_file:/etc/redpanda/certs/node.crt,key_file:/etc/redpanda/certs/node.key,truststore_file:/etc/redpanda/certs/ca.crt}]
     volumes:
       - redpanda_node_data:/var/lib/redpanda/data
       - /opt/portal-b2b/certs/redpanda:/etc/redpanda/certs:ro
+      - /opt/portal-b2b/certs/redpanda-cfg:/etc/redpanda
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9644/v1/status/ready || exit 1"]
       interval: 15s

@@ -98,7 +98,7 @@ elif openssl pkcs12 -help 2>&1 | grep -q -- '-jdktrust'; then
     -out "${CERT_DIR}/truststore.p12" \
     -passout "env:TRUSTSTORE_PASS"
 elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  docker run --rm --entrypoint keytool \
+  docker run --rm --user 0:0 --entrypoint keytool \
     -v "${CERT_DIR}:/certs" \
     -e TRUSTSTORE_PASS="${TRUSTSTORE_PASS}" \
     provectuslabs/kafka-ui:v0.7.2 \

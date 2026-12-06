@@ -2,7 +2,7 @@
 **Documento Unificado de Orientações Técnicas para Todas as Equipes**  
 **Emissor:** Equipe de Infraestrutura e DevOps  
 **Data:** Dezembro de 2026  
-**Versão:** 2.0 — Atualizado para PostgreSQL 17 (`BDSD`), 27 Tópicos Redpanda e Deploy AWS
+**Versão:** 2.0 — Atualizado para PostgreSQL 17 (`BDSD`), 28 Tópicos Redpanda e Deploy AWS
 
 ---
 
@@ -59,7 +59,7 @@ flowchart TB
   end
 
   subgraph Mensageria["Barramento Orientado a Eventos (Cluster Redpanda v24.1.8)"]
-    KafkaCluster["3 Brokers Redpanda (rp-0, rp-1, rp-2)\n- Fator de Replicação: 3 | min.insync.replicas = 2\n- TLS + SASL/SCRAM-SHA-256 | Schema Registry BACKWARD (:18081)\n- 27 Tópicos Oficiais + 9 DLTs (ver CONTRACTS.md)"]
+    KafkaCluster["3 Brokers Redpanda (rp-0, rp-1, rp-2)\n- Fator de Replicação: 3 | min.insync.replicas = 2\n- TLS + SASL/SCRAM-SHA-256 | Schema Registry BACKWARD (:18081)\n- 28 Tópicos Oficiais + 9 DLTs (ver CONTRACTS.md)"]
   end
 
   subgraph Persistencia["Camada de Dados (PostgreSQL 17 — Modelo BDSD)"]
@@ -184,9 +184,9 @@ Operações sensíveis devem gravar registros append-only (`audit_log`), com blo
 O barramento oficial é o **Cluster Redpanda v24.1.8** (3 brokers, fator de replicação 3, `min.insync.replicas=2`, retenção 7 dias, DLTs 14 dias, payload máximo 256 KB, Schema Registry em modo `BACKWARD` na porta `18081`).
 
 > [!IMPORTANT]
-> **Fonte única da verdade:** o catálogo detalhado de produtores, consumidores e chaves dos **27 tópicos oficiais + 9 DLTs** está em [**`CONTRACTS.md`**](CONTRACTS.md).
+> **Fonte única da verdade:** o catálogo detalhado de produtores, consumidores e chaves dos **28 tópicos oficiais + 9 DLTs** está em [**`CONTRACTS.md`**](CONTRACTS.md).
 
-### 6.1 Resumo dos 27 Tópicos Oficiais + 9 DLTs
+### 6.1 Resumo dos 28 Tópicos Oficiais + 9 DLTs
 
 | Grupo de Tópicos | Quantidade | Tópicos |
 |---|:---:|---|
@@ -195,6 +195,7 @@ O barramento oficial é o **Cluster Redpanda v24.1.8** (3 brokers, fator de repl
 | **Logística e Transporte (issue #5)** | 4 | `rastreio_atualizado`, `entrega_concluida`, `frete_indisponivel`, `relogio_ajustado` |
 | **Fornecimento e Produtos (issue #8)** | 4 | `produto_atualizado`, `produto_excluido`, `fornecimento_atualizado`, `reserva_estoque_recusada` |
 | **Compra, Demanda e Mercado (issue #9)** | 1 | `demanda_cancelada` |
+| **Negociação e Pedidos (issue #3)** | 1 | `pedido_temporario_solicitado` |
 | **Dead Letter Topics (CT-E06)** | 9 | `usuarios.dlt`, `produtos.dlt`, `fornecimentos.dlt`, `demanda.dlt`, `mercado.dlt`, `negociacao.dlt`, `pedidos.dlt`, `logistica.dlt`, `transportadoras.dlt` |
 
 ### 6.2 Envelope Canônico Obrigatório de Mensagem (CT-E01)
@@ -292,7 +293,7 @@ O **Grupo de Teste** audita de forma **independente** todos os entregáveis, a c
 # 1. Criar .env local (configure as senhas no arquivo; nunca versione no Git)
 make env
 
-# 2. Subir infraestrutura base (gera certs TLS do Redpanda, sobe PG 17, Redpanda 3x, Redis, Gateway, Health Aggregator e UIs, e cria os 27 tópicos + 9 DLTs)
+# 2. Subir infraestrutura base (gera certs TLS do Redpanda, sobe PG 17, Redpanda 3x, Redis, Gateway, Health Aggregator e UIs, e cria os 28 tópicos + 9 DLTs)
 make infra-up
 
 # Ou subir a stack completa com os boilerplates (app1 + app2) e observabilidade:
@@ -303,7 +304,7 @@ make up
 - **Gateway Oficial (HTTPS):** `https://localhost:8443` (`http://localhost:8080` retorna `301 → HTTPS`; `/health`, `/health/live`, `/health/ready` e `/version` respondem em ambas).
 - **PostgreSQL 17.6:** `127.0.0.1:5432` (`pg-primary`) e `127.0.0.1:5433` (`pg-replica`) — banco `portal_b2b`, credenciais no seu `.env`.
 - **PgAdmin 4:** `http://127.0.0.1:5050` — login definido por `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` no `.env` (`pg-primary` e `pg-replica` já pré-cadastrados).
-- **Kafka UI:** `http://127.0.0.1:8090` — login definido por `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` no `.env` (monitora os **27 tópicos + 9 DLTs**).
+- **Kafka UI:** `http://127.0.0.1:8090` — login definido por `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` no `.env` (monitora os **28 tópicos + 9 DLTs**).
 - **Cluster Redpanda (TLS + SASL/SCRAM-SHA-256):** `127.0.0.1:19092` (CA em `./certs/redpanda/ca.crt`, usuário/senha no `.env`) e Schema Registry em `http://127.0.0.1:18081`.
 - **Redis (Denylist Identity):** `127.0.0.1:6379`.
 - **Observabilidade (`make up`):** Grafana (`127.0.0.1:3000`), Prometheus (`127.0.0.1:9090`), Alertmanager (`127.0.0.1:9093`), Loki (`127.0.0.1:3100`), Jaeger (`127.0.0.1:16686`) e Uptime Kuma (`127.0.0.1:3001`).

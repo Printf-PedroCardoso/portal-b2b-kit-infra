@@ -98,11 +98,11 @@ else
   fail "RFI-13.1 / RNF-21: Configuração de PgAdmin/Kafka UI incompleta"
 fi
 
-# CT-E09 / CONTRACTS.md: 27 tópicos (incluindo 15 oficiais + demanda_cancelada) e 9 DLTs em init_topics.sh
-if grep -q '"empresa_cadastrada"' scripts/init_topics.sh && grep -q '"demanda_cancelada"' scripts/init_topics.sh && grep -q '"pedidos.dlt"' scripts/init_topics.sh; then
-  ok "CT-E09: scripts/init_topics.sh declara tópicos de negócio, demanda_cancelada e DLTs"
+# CT-E09 / CONTRACTS.md: 28 tópicos (incluindo 15 oficiais + demanda_cancelada + pedido_temporario_solicitado) e 9 DLTs em init_topics.sh
+if grep -q '"empresa_cadastrada"' scripts/init_topics.sh && grep -q '"demanda_cancelada"' scripts/init_topics.sh && grep -q '"pedido_temporario_solicitado"' scripts/init_topics.sh && grep -q '"pedidos.dlt"' scripts/init_topics.sh; then
+  ok "CT-E09: scripts/init_topics.sh declara tópicos de negócio, extensões (incluindo pedido_temporario_solicitado) e DLTs"
 else
-  fail "CT-E09: scripts/init_topics.sh incompleto (verifique os 27 tópicos e 9 DLTs)"
+  fail "CT-E09: scripts/init_topics.sh incompleto (verifique os 28 tópicos e 9 DLTs)"
 fi
 
 # RNF-14: docker-compose.app3.yml atualiza gateway e health-aggregator

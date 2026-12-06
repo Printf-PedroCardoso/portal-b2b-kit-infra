@@ -18,6 +18,28 @@ set -euo pipefail
 AWS_REGION="${AWS_REGION:-us-east-2}"
 ENVIRONMENT="${ENVIRONMENT:-integracao}"
 PROJECT_NAME="${PROJECT_NAME:-portal-b2b}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+GH_ALL_REPOS=(
+  "Printf-PedroCardoso/portal-b2b-kit-infra"
+  "zzMaverick/BDSD"
+  "HugoParzival007/portal-b2b-UI-UX"
+  "Matheus-Allvz/Identity-Service"
+  "davicalvarenga/Sistema-MicServ-SD"
+  "LuccaStuart/portal-b2b-compra-demanda"
+  "brunnoalexcson/portal-b2b-mercado-negociacao-pedidos"
+  "ArrozbR/portal-b2b-logistica-transporte"
+)
+
+GH_APP_REPOS=(
+  "Matheus-Allvz/Identity-Service"
+  "davicalvarenga/Sistema-MicServ-SD"
+  "LuccaStuart/portal-b2b-compra-demanda"
+  "brunnoalexcson/portal-b2b-mercado-negociacao-pedidos"
+  "ArrozbR/portal-b2b-logistica-transporte"
+  "HugoParzival007/portal-b2b-UI-UX"
+)
 
 usage() {
   cat <<'EOF'
@@ -28,11 +50,17 @@ Conexao interativa (SSM Session Manager):
   rds-tunnel [porta_local]            Abre tunel SSM local -> RDS:5432 (padrao: 5432)
   rds-creds                           Exibe endpoint e credenciais do RDS (Secrets Manager)
 
-Status e monitoramento:
+Status, validacao e monitoramento:
   status                              Status das EC2 (app1/app2/msg), SSM e RDS
-  ps [app1|app2|msg|all]              Containers rodando (padrao: all)
+  ps [app1|app2|msg|all]              Containers rodando em tabela compacta (padrao: all)
+  check                               Valida infra completa na AWS (EC2, SSM, RDS, ALB, 301, health, containers)
   logs [app1|app2|msg|all] [svc] [N]  Ultimas N linhas de log (padrao: all, todos, 80)
   cw-logs [rds|list] [min]            Logs do CloudWatch (ex: cw-logs rds 30)
+
+GitHub Actions (requer gh CLI autenticado):
+  gh-secrets                          Atualiza AWS_ACCESS_KEY_ID/SECRET nos 8 repos via Terraform outputs
+  gh-deploy [ref] [delay] [filtro]    Dispara workflows de deploy AWS nos repos (padrao: main, 12s)
+  gh-runs                             Mostra status compacto das ultimas execucoes de deploy
 
 Execucao remota e RDS (via SSM):
   exec <app1|app2|msg|apps> "<cmd>"   Executa comando shell e mostra saida
@@ -42,22 +70,37 @@ Execucao remota e RDS (via SSM):
   rds-reset                           Reseta portal_b2b do zero (pede confirmacao)
 
 Exemplos:
-  ./scripts/aws-ops.sh ssh app1
-  ./scripts/aws-ops.sh rds-tunnel 5432
-  ./scripts/aws-ops.sh rds-creds
-  ./scripts/aws-ops.sh ssh msg
   ./scripts/aws-ops.sh status
   ./scripts/aws-ops.sh ps
+  ./scripts/aws-ops.sh check
+  ./scripts/aws-ops.sh gh-secrets
+  ./scripts/aws-ops.sh gh-deploy main 12
+  ./scripts/aws-ops.sh gh-runs
   ./scripts/aws-ops.sh logs app1 gateway 150
-  ./scripts/aws-ops.sh logs msg
-  ./scripts/aws-ops.sh exec app1 "df -h && free -h"
-  ./scripts/aws-ops.sh rds-migrate main
 EOF
 }
 
 require_aws() {
   if ! command -v aws >/dev/null 2>&1; then
     echo "ERRO: aws CLI nao encontrado no PATH." >&2
+    exit 1
+  fi
+}
+
+require_gh() {
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "ERRO: GitHub CLI (gh) nao encontrado. Instale com: sudo apt install -y gh && gh auth login" >&2
+    exit 1
+  fi
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "ERRO: gh CLI nao esta autenticado. Execute: gh auth login" >&2
+    exit 1
+  fi
+}
+
+require_terraform() {
+  if ! command -v terraform >/dev/null 2>&1; then
+    echo "ERRO: terraform nao encontrado no PATH." >&2
     exit 1
   fi
 }
@@ -339,22 +382,43 @@ cmd_status() {
 
 cmd_ps() {
   local target="${1:-all}"
+  local ps_cmd
+  read -r -d '' ps_cmd <<'PSCMD' || true
+docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}' | sort | awk -F'\t' '
+BEGIN {
+  printf "%-29s  %-27s  %s\n", "CONTAINER", "STATUS", "IMAGE"
+  printf "%-29s  %-27s  %s\n", "-----------------------------", "---------------------------", "------------------------------------"
+}
+{
+  st = $2
+  gsub(/\(health: starting\)/, "(starting)", st)
+  gsub(/Less than a second/, "<1s", st)
+  img = $3
+  sub(/^[^\/]+\.amazonaws\.com\//, "", img)
+  sub(/^public\.ecr\.aws\/[^\/]+\//, "", img)
+  sub(/^docker\.redpanda\.com\/[^\/]+\//, "", img)
+  sub(/^portal-b2b\//, "", img)
+  total++
+  if (st ~ /^Up / && st !~ /unhealthy/) ok++
+  else prob++
+  printf "%-29s  %-27s  %s\n", $1, st, img
+}
+END {
+  if (total == 0) print "(nenhum container encontrado)"
+  else printf "\nResumo: %d container(s) | %d OK | %d problema(s)\n", total, ok, prob
+}'
+PSCMD
+
   case "${target}" in
     app1|app2|apps)
-      run_ssm "${target}" \
-        "cd /opt/portal-b2b && docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps" \
-        "Docker PS (${target})"
+      run_ssm "${target}" "${ps_cmd}" "Docker PS (${target})"
       ;;
     msg|rp-2|rp2)
-      run_ssm "msg" "docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'" "Docker PS (msg)"
+      run_ssm "msg" "${ps_cmd}" "Docker PS (msg)"
       ;;
     all)
-      run_ssm "apps" \
-        "cd /opt/portal-b2b && docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps" \
-        "Docker PS (apps)"
-      run_ssm "msg" \
-        "docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'" \
-        "Docker PS (msg)"
+      run_ssm "apps" "${ps_cmd}" "Docker PS (apps)"
+      run_ssm "msg" "${ps_cmd}" "Docker PS (msg)"
       ;;
     *)
       echo "ERRO: Alvo invalido '${target}'. Use: app1, app2, msg ou all." >&2
@@ -449,6 +513,371 @@ cmd_rds_reset() {
     "RDS Reset Total + Init BDSD"
 }
 
+cmd_gh_secrets() {
+  require_gh
+  require_terraform
+
+  local tf_dir="${REPO_ROOT}/terraform/envs/${ENVIRONMENT}"
+  if [[ ! -d "${tf_dir}" ]]; then
+    echo "ERRO: Diretorio Terraform nao encontrado: ${tf_dir}" >&2
+    exit 1
+  fi
+
+  echo "==> Lendo credenciais ci_deployer do Terraform (${ENVIRONMENT})..."
+  local aws_key aws_secret
+  aws_key=$(terraform -chdir="${tf_dir}" output -raw ci_deployer_access_key_id)
+  aws_secret=$(terraform -chdir="${tf_dir}" output -raw ci_deployer_secret_access_key)
+
+  if [[ -z "${aws_key}" || -z "${aws_secret}" ]]; then
+    echo "ERRO: Outputs ci_deployer_access_key_id / ci_deployer_secret_access_key vazios." >&2
+    exit 1
+  fi
+
+  local ok_count=0 fail_count=0
+  echo ""
+  printf "%-52s  %s\n" "REPOSITORIO" "RESULTADO"
+  printf "%-52s  %s\n" "----------------------------------------------------" "---------"
+  for repo in "${GH_ALL_REPOS[@]}"; do
+    if printf '%s' "${aws_key}" | gh secret set AWS_ACCESS_KEY_ID --repo "${repo}" >/dev/null 2>&1 && \
+       printf '%s' "${aws_secret}" | gh secret set AWS_SECRET_ACCESS_KEY --repo "${repo}" >/dev/null 2>&1; then
+      printf "%-52s  [OK]\n" "${repo}"
+      ok_count=$((ok_count + 1))
+    else
+      printf "%-52s  [ERRO - sem permissao admin?]\n" "${repo}"
+      fail_count=$((fail_count + 1))
+    fi
+  done
+
+  echo ""
+  echo "Resumo Secrets: ${ok_count} OK | ${fail_count} erro(s)"
+  [[ "${fail_count}" -eq 0 ]]
+}
+
+cmd_gh_deploy() {
+  require_gh
+  local ref="${1:-main}"
+  local delay="${2:-12}"
+  local filter="${3:-}"
+  local filter_lc
+  filter_lc=$(printf '%s' "${filter}" | tr '[:upper:]' '[:lower:]')
+
+  local -a queue=()
+  echo "==> Descobrindo workflows de deploy AWS ativos (branch=${ref}, intervalo=${delay}s)..."
+  for repo in "${GH_APP_REPOS[@]}"; do
+    local lines
+    lines=$(gh workflow list --repo "${repo}" --json id,name,state \
+      --jq '.[] | select(.state == "active" and (.name | ascii_downcase | contains("deploy")) and (.name | ascii_downcase | contains("aws")) and (.name | ascii_downcase | contains("vps") | not)) | "\(.id)\t\(.name)"' 2>/dev/null || true)
+
+    if [[ -z "${lines}" ]]; then
+      printf "  [AVISO] %-48s sem workflow AWS ativo\n" "${repo}"
+      continue
+    fi
+
+    while IFS=$'\t' read -r wf_id wf_name; do
+      [[ -z "${wf_id}" ]] && continue
+      if [[ -n "${filter_lc}" ]]; then
+        local hay
+        hay=$(printf '%s %s' "${repo}" "${wf_name}" | tr '[:upper:]' '[:lower:]')
+        [[ "${hay}" != *"${filter_lc}"* ]] && continue
+      fi
+      queue+=("${repo}|${wf_id}|${wf_name}")
+    done <<< "${lines}"
+  done
+
+  local total="${#queue[@]}"
+  if (( total == 0 )); then
+    echo "Nenhum workflow de deploy AWS encontrado para disparar."
+    return 1
+  fi
+
+  echo "==> Disparando ${total} workflow(s)..."
+  local idx=0 ok_count=0 fail_count=0
+  for item in "${queue[@]}"; do
+    idx=$((idx + 1))
+    IFS='|' read -r repo wf_id wf_name <<< "${item}"
+    if gh workflow run "${wf_id}" --repo "${repo}" --ref "${ref}" >/dev/null 2>&1; then
+      printf "  [%d/%d] [OK]   %-48s %s\n" "${idx}" "${total}" "${repo}" "${wf_name}"
+      ok_count=$((ok_count + 1))
+    else
+      printf "  [%d/%d] [ERRO] %-48s %s\n" "${idx}" "${total}" "${repo}" "${wf_name}"
+      fail_count=$((fail_count + 1))
+    fi
+    if (( idx < total && delay > 0 )); then
+      sleep "${delay}"
+    fi
+  done
+
+  echo ""
+  echo "Resumo Deploy: ${ok_count}/${total} disparado(s) | ${fail_count} erro(s)"
+  echo "Acompanhe com: make aws-workflows"
+  [[ "${fail_count}" -eq 0 ]]
+}
+
+cmd_gh_runs() {
+  require_gh
+  echo "=================================================================================================="
+  echo "  ULTIMAS EXECUCOES DE DEPLOY (GitHub Actions — AWS)"
+  echo "=================================================================================================="
+  printf "%-30s  %-42s  %-12s  %-10s\n" "REPOSITORIO" "WORKFLOW" "STATUS" "ATUALIZADO"
+  printf "%-30s  %-42s  %-12s  %-10s\n" "------------------------------" "------------------------------------------" "------------" "----------"
+
+  for repo in "${GH_APP_REPOS[@]}"; do
+    local short_repo="${repo#*/}"
+    local raw
+    raw=$(gh run list --repo "${repo}" --limit 6 --json workflowName,status,conclusion,updatedAt 2>/dev/null || echo '[]')
+    python3 - "${short_repo}" "${raw}" <<'PY'
+import json, sys
+repo = sys.argv[1]
+runs = json.loads(sys.argv[2] or "[]")
+seen = set()
+printed = 0
+for r in runs:
+    wf = r.get("workflowName", "")
+    wf_l = wf.lower()
+    if "deploy" not in wf_l or "aws" not in wf_l or "vps" in wf_l:
+        continue
+    if wf in seen:
+        continue
+    seen.add(wf)
+    status = r.get("status") or "-"
+    concl = r.get("conclusion") or ""
+    state = concl.upper() if status == "completed" and concl else status.upper()
+    upd = (r.get("updatedAt") or "")[5:16].replace("T", " ")
+    print(f"{repo[:30]:<30}  {wf[:42]:<42}  {state:<12}  {upd:<10}")
+    printed += 1
+if printed == 0:
+    print(f"{repo[:30]:<30}  {'(nenhum deploy AWS registrado)':<42}  {'-':<12}  {'-':<10}")
+PY
+  done
+}
+
+cmd_check() {
+  require_aws
+  local pass=0 warn=0 fail=0
+
+  log_pass() { printf "  [PASS] %s\n" "$1"; pass=$((pass + 1)); }
+  log_warn() { printf "  [WARN] %s\n" "$1"; warn=$((warn + 1)); }
+  log_fail() { printf "  [FAIL] %s\n" "$1"; fail=$((fail + 1)); }
+
+  echo "========================================================================"
+  echo "  VALIDACAO COMPLETA DA INFRAESTRUTURA AWS (${ENVIRONMENT} / ${AWS_REGION})"
+  echo "========================================================================"
+
+  # 1. Conta AWS ativa
+  echo ""
+  echo "1. Identidade AWS"
+  local acct arn
+  if acct=$(aws sts get-caller-identity --query "Account" --output text 2>/dev/null); then
+    arn=$(aws sts get-caller-identity --query "Arn" --output text 2>/dev/null || echo "")
+    log_pass "Conta ativa: ${acct} (${arn})"
+  else
+    log_fail "AWS CLI sem credenciais validas (aws sts get-caller-identity falhou)"
+    echo "Abortando validacao."
+    return 1
+  fi
+
+  # 2. EC2 & SSM
+  echo ""
+  echo "2. Instancias EC2 e SSM Agent"
+  local ssm_online
+  ssm_online=$(aws ssm describe-instance-information --region "${AWS_REGION}" \
+    --query "InstanceInformationList[?PingStatus=='Online'].InstanceId" --output text 2>/dev/null || true)
+
+  for node in app1 app2 rp-2; do
+    local row iid state ip
+    row=$(aws ec2 describe-instances --region "${AWS_REGION}" \
+      --filters "Name=tag:Ambiente,Values=${ENVIRONMENT}" "Name=tag:Node,Values=${node}" \
+      --query "Reservations[0].Instances[0].[InstanceId,State.Name,PrivateIpAddress]" --output text 2>/dev/null || true)
+    read -r iid state ip <<< "${row}"
+
+    if [[ -z "${iid}" || "${iid}" == "None" ]]; then
+      log_fail "EC2 ${node}: nao encontrada"
+      continue
+    fi
+
+    if [[ "${state}" == "running" ]]; then
+      if grep -qw "${iid}" <<< "${ssm_online}"; then
+        log_pass "EC2 ${node} (${iid}, ${ip}): running | SSM Online"
+      else
+        log_fail "EC2 ${node} (${iid}, ${ip}): running | SSM OFFLINE"
+      fi
+    elif [[ "${node}" == "app2" && "${ENVIRONMENT}" == "integracao" ]]; then
+      log_warn "EC2 ${node} (${iid}, ${ip}): ${state} (modo economico integracao)"
+    else
+      log_fail "EC2 ${node} (${iid}, ${ip}): ${state}"
+    fi
+  done
+
+  # 3. Amazon RDS
+  echo ""
+  echo "3. Amazon RDS PostgreSQL"
+  local rds_id="${PROJECT_NAME}-${ENVIRONMENT}-rds"
+  local rds_row rds_status rds_ver rds_maz rds_ep
+  rds_row=$(aws rds describe-db-instances --region "${AWS_REGION}" \
+    --db-instance-identifier "${rds_id}" \
+    --query "DBInstances[0].[DBInstanceStatus,EngineVersion,MultiAZ,Endpoint.Address]" --output text 2>/dev/null || true)
+  read -r rds_status rds_ver rds_maz rds_ep <<< "${rds_row}"
+
+  if [[ "${rds_status}" == "available" ]]; then
+    log_pass "RDS ${rds_id}: available (PostgreSQL ${rds_ver}, Multi-AZ=${rds_maz})"
+  elif [[ -n "${rds_status}" && "${rds_status}" != "None" ]]; then
+    log_fail "RDS ${rds_id}: status=${rds_status}"
+  else
+    log_fail "RDS ${rds_id}: nao encontrado"
+  fi
+
+  # 4. ALB & Target Group
+  echo ""
+  echo "4. Application Load Balancer (ALB) e Target Group"
+  local alb_name="${PROJECT_NAME}-${ENVIRONMENT}-alb"
+  local tg_name="${PROJECT_NAME}-${ENVIRONMENT}-tg"
+  local alb_dns tg_arn
+  alb_dns=$(aws elbv2 describe-load-balancers --region "${AWS_REGION}" --names "${alb_name}" \
+    --query "LoadBalancers[0].DNSName" --output text 2>/dev/null || true)
+  tg_arn=$(aws elbv2 describe-target-groups --region "${AWS_REGION}" --names "${tg_name}" \
+    --query "TargetGroups[0].TargetGroupArn" --output text 2>/dev/null || true)
+
+  if [[ -n "${alb_dns}" && "${alb_dns}" != "None" ]]; then
+    log_pass "ALB DNS: https://${alb_dns}"
+  else
+    log_fail "ALB ${alb_name} nao encontrado"
+  fi
+
+  if [[ -n "${tg_arn}" && "${tg_arn}" != "None" ]]; then
+    local th_json
+    th_json=$(aws elbv2 describe-target-health --region "${AWS_REGION}" --target-group-arn "${tg_arn}" \
+      --query "TargetHealthDescriptions[].{Id:Target.Id,State:TargetHealth.State,Reason:TargetHealth.Reason}" --output json 2>/dev/null || echo '[]')
+    local healthy_cnt total_cnt summary
+    read -r healthy_cnt total_cnt summary < <(python3 - "${th_json}" <<'PY'
+import json, sys
+items = json.loads(sys.argv[1] or "[]")
+healthy = sum(1 for x in items if x.get("State") == "healthy")
+parts = [f"{x['Id']}={x['State']}" for x in items]
+print(healthy, len(items), ", ".join(parts) if parts else "nenhum")
+PY
+    )
+    if (( healthy_cnt >= 1 )); then
+      log_pass "Target Group (${healthy_cnt}/${total_cnt} healthy): ${summary}"
+    else
+      log_fail "Target Group (0/${total_cnt} healthy): ${summary}"
+    fi
+  else
+    log_fail "Target Group ${tg_name} nao encontrado"
+  fi
+
+  # 5. Testes HTTP/HTTPS no ALB
+  if [[ -n "${alb_dns}" && "${alb_dns}" != "None" ]]; then
+    echo ""
+    echo "5. Borda HTTPS, Redirect 301, Health Profundo e Balanceamento"
+
+    local http_headers http_code http_loc
+    http_headers=$(curl -sSI --max-time 8 "http://${alb_dns}/" 2>/dev/null || true)
+    http_code=$(printf '%s\n' "${http_headers}" | awk 'NR==1{print $2}')
+    http_loc=$(printf '%s\n' "${http_headers}" | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r')
+    if [[ "${http_code}" == "301" && "${http_loc}" == https://* ]]; then
+      log_pass "HTTP 80 -> HTTPS 443 redirect 301 OK (${http_loc})"
+    else
+      log_fail "Redirect HTTP->HTTPS falhou (HTTP ${http_code:-timeout}, Location=${http_loc:-vazio})"
+    fi
+
+    local ready_code
+    ready_code=$(curl -ksS --max-time 10 -o /dev/null -w "%{http_code}" "https://${alb_dns}/health/ready" 2>/dev/null || echo "000")
+    if [[ "${ready_code}" == "200" ]]; then
+      log_pass "HTTPS /health/ready retornou HTTP 200"
+    else
+      log_fail "HTTPS /health/ready retornou HTTP ${ready_code}"
+    fi
+
+    # Health profundo (?full=true)
+    local full_json
+    full_json=$(curl -ksS --max-time 15 "https://${alb_dns}/health/ready?full=true" 2>/dev/null || echo '{}')
+    local full_status db_st rp_st svc_up svc_total
+    read -r full_status db_st rp_st svc_up svc_total < <(python3 - "${full_json}" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1] or "{}")
+checks = d.get("checks") or {}
+db = (checks.get("database") or {}).get("status", "UNKNOWN")
+rp = (checks.get("redpanda") or {}).get("status", "UNKNOWN")
+svcs = checks.get("services") or {}
+if isinstance(svcs, dict) and "skipped" not in svcs:
+    up = sum(1 for v in svcs.values() if isinstance(v, dict) and v.get("status") == "UP")
+    tot = len(svcs)
+else:
+    up, tot = 0, 0
+print(d.get("status", "UNKNOWN"), db, rp, up, tot)
+PY
+    )
+
+    if [[ "${db_st}" == "UP" ]]; then
+      log_pass "Dependencia Database (RDS): UP"
+    else
+      log_fail "Dependencia Database (RDS): ${db_st}"
+    fi
+
+    if [[ "${rp_st}" == "UP" ]]; then
+      log_pass "Dependencia Redpanda (Kafka): UP"
+    else
+      log_fail "Dependencia Redpanda (Kafka): ${rp_st}"
+    fi
+
+    if (( svc_total > 0 && svc_up == svc_total )); then
+      log_pass "Microsservicos (/health/ready?full=true): ${svc_up}/${svc_total} UP"
+    elif (( svc_total > 0 )); then
+      log_warn "Microsservicos (/health/ready?full=true): ${svc_up}/${svc_total} UP"
+    else
+      log_warn "Microsservicos: nao retornados por /health/ready?full=true"
+    fi
+
+    # Tabela compacta dos 9 servicos
+    python3 - "${full_json}" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1] or "{}")
+svcs = (d.get("checks") or {}).get("services") or {}
+if isinstance(svcs, dict) and svcs and "skipped" not in svcs:
+    print("")
+    print(f"    {'SERVICO':<30}  {'STATUS':<8}  DETALHE")
+    print(f"    {'-'*30}  {'-'*8}  {'-'*40}")
+    for k in sorted(svcs.keys()):
+        v = svcs[k]
+        st = v.get("status", "?") if isinstance(v, dict) else str(v)
+        det = v.get("detail", "") if isinstance(v, dict) else ""
+        if len(det) > 55:
+            det = det[:52] + "..."
+        print(f"    {k:<30}  {st:<8}  {det}")
+PY
+
+    # Balanceamento app1 <-> app2
+    echo ""
+    local served_counts
+    served_counts=$(
+      for _ in $(seq 1 6); do
+        (curl -ksSI --max-time 5 "https://${alb_dns}/health" 2>/dev/null || true) \
+          | awk 'tolower($1)=="x-served-by:"{gsub(/\r/,"",$2); print $2}'
+      done | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}'
+    )
+    if [[ -n "${served_counts}" ]]; then
+      if [[ "${served_counts}" == *"app1="* && "${served_counts}" == *"app2="* ]]; then
+        log_pass "Balanceamento ALB (6 reqs): ${served_counts}"
+      else
+        log_warn "Balanceamento ALB (6 reqs): ${served_counts}(apenas 1 no respondendo)"
+      fi
+    else
+      log_fail "Balanceamento ALB: header X-Served-By ausente"
+    fi
+  fi
+
+  # 6. Containers nas EC2s ativas
+  echo ""
+  echo "6. Containers nas EC2s (visao compacta)"
+  cmd_ps all || log_warn "Nao foi possivel listar containers em algum no"
+
+  echo ""
+  echo "========================================================================"
+  echo "  RESUMO DA VALIDACAO: ${pass} PASS | ${warn} WARN | ${fail} FAIL"
+  echo "========================================================================"
+  [[ "${fail}" -eq 0 ]]
+}
+
 main() {
   local subcmd="${1:-help}"
   shift || true
@@ -457,6 +886,22 @@ main() {
     -h|--help|help)
       usage
       exit 0
+      ;;
+    gh-secrets)
+      cmd_gh_secrets
+      exit $?
+      ;;
+    gh-deploy)
+      cmd_gh_deploy "$@"
+      exit $?
+      ;;
+    gh-runs)
+      cmd_gh_runs
+      exit $?
+      ;;
+    check)
+      cmd_check
+      exit $?
       ;;
   esac
 

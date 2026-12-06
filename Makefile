@@ -5,8 +5,9 @@
 
 .PHONY: help env certs infra-up infra-down up down ps logs clean init-topics \
 	deploy rolling-update infra-check scan \
-	aws-app1 aws-app2 aws-msg aws-status aws-ps aws-logs aws-rds-logs \
-	aws-sync aws-rds-init aws-rds-migrate aws-rds-reset
+	aws-app1 aws-app2 aws-msg aws-status aws-ps aws-check \
+	aws-secrets aws-deploy-all aws-workflows \
+	aws-logs aws-rds-logs aws-sync aws-rds-init aws-rds-migrate aws-rds-reset
 
 VERSION ?= 1.0.0
 
@@ -25,19 +26,23 @@ help:
 	@echo "  make infra-check    Executa verificação automatizada da jurisdição da Infra (RFI-12)"
 	@echo "  make scan           Executa varredura Trivy (0 CRITICAL) no Gateway e Health-Aggregator (RNF-26)"
 	@echo "  make down           Derruba todos os containers da stack"
-	@echo "  make ps             Exibe o status dos containers"
+	@echo "  make ps             Exibe o status dos containers locais em formato compacto"
 	@echo "  make logs           Exibe os logs em tempo real (Ctrl+C para sair)"
 	@echo "  make init-topics    Cria/Verifica os 28 tópicos, DLTs e Schema Registry BACKWARD"
 	@echo ""
 	@echo "  [AWS — AMBIENTE DE INTEGRAÇÃO (via scripts/aws-ops.sh)]"
-	@echo "  make aws-app1       Conecta via SSM na EC2 app1"
-	@echo "  make aws-app2       Conecta via SSM na EC2 app2"
-	@echo "  make aws-msg        Conecta via SSM na EC2 de mensageria (rp-2)"
-	@echo "  make aws-status     Mostra status das EC2, SSM Agent e Amazon RDS"
-	@echo "  make aws-ps         Lista containers rodando em app1, app2 e msg"
-	@echo "  make aws-logs       Puxa logs dos containers (ex: make aws-logs NODE=app1 SVC=gateway LINES=100)"
-	@echo "  make aws-rds-logs   Mostra logs recentes do PostgreSQL RDS no CloudWatch"
-	@echo "  make aws-sync       Faz git pull em app1 e app2"
+	@echo "  make aws-app1         Conecta via SSM na EC2 app1"
+	@echo "  make aws-app2         Conecta via SSM na EC2 app2"
+	@echo "  make aws-msg          Conecta via SSM na EC2 de mensageria (rp-2)"
+	@echo "  make aws-status       Mostra status das EC2, SSM Agent e Amazon RDS"
+	@echo "  make aws-ps           Lista containers em tabela compacta (1 linha/container; NODE=app1|app2|msg|all)"
+	@echo "  make aws-check        Valida toda a infra na AWS (EC2, SSM, RDS, ALB, 301, /health/ready, containers)"
+	@echo "  make aws-secrets      Atualiza AWS_ACCESS_KEY_ID/SECRET nos 8 repos GitHub via Terraform outputs"
+	@echo "  make aws-deploy-all   Dispara workflows de deploy AWS (ex: make aws-deploy-all DELAY=12 FILTER=produtos)"
+	@echo "  make aws-workflows    Mostra status compacto das últimas execuções de deploy no GitHub Actions"
+	@echo "  make aws-logs         Puxa logs dos containers (ex: make aws-logs NODE=app1 SVC=gateway LINES=100)"
+	@echo "  make aws-rds-logs     Mostra logs recentes do PostgreSQL RDS no CloudWatch"
+	@echo "  make aws-sync         Faz git pull em app1 e app2"
 	@echo "  make aws-rds-migrate  Aplica migrations pendentes do zzMaverick/BDSD no RDS"
 	@echo "  make aws-rds-reset    Reseta portal_b2b do zero no RDS e aplica BDSD (pede confirmacao)"
 	@echo "========================================================================"
@@ -110,7 +115,7 @@ down:
 	@echo "==> Stack finalizada."
 
 ps:
-	docker compose ps
+	@docker compose ps -a --format "table {{.Name}}\t{{.Service}}\t{{.Status}}"
 
 logs:
 	docker compose logs -f
@@ -121,10 +126,12 @@ init-topics:
 # ==============================================================================
 # Atalhos AWS (requer aws-cli configurado; `ssh` requer session-manager-plugin)
 # ==============================================================================
-NODE  ?= all
-SVC   ?=
-LINES ?= 80
-REF   ?= main
+NODE   ?= all
+SVC    ?=
+LINES  ?= 80
+REF    ?= main
+DELAY  ?= 12
+FILTER ?=
 
 aws-app1:
 	@./scripts/aws-ops.sh ssh app1
@@ -140,6 +147,18 @@ aws-status:
 
 aws-ps:
 	@./scripts/aws-ops.sh ps $(NODE)
+
+aws-check:
+	@./scripts/aws-ops.sh check
+
+aws-secrets:
+	@./scripts/aws-ops.sh gh-secrets
+
+aws-deploy-all:
+	@./scripts/aws-ops.sh gh-deploy "$(REF)" "$(DELAY)" "$(FILTER)"
+
+aws-workflows:
+	@./scripts/aws-ops.sh gh-runs
 
 aws-logs:
 	@./scripts/aws-ops.sh logs $(NODE) $(SVC) $(LINES)

@@ -96,20 +96,33 @@ resource "aws_secretsmanager_secret_version" "jwt" {
   secret_string = jsonencode({
     jwt_secret_key               = var.jwt_secret_key
     algorithm                    = var.jwt_algorithm
+    issuer                       = var.jwt_issuer
+    audience                     = var.jwt_audience
+    identity_base_url            = var.identity_base_url
+    jwks_url                     = var.jwks_url
     access_token_expire_minutes  = 15
     refresh_token_expire_minutes = 480
   })
 }
 
-# 3. Segredo do Redpanda SASL/SCRAM (RNF-20)
+# 3. Segredo do Redpanda SASL/SCRAM (RNF-20) — superuser + usuários dedicados por serviço
 resource "random_password" "redpanda_scram" {
   length  = 32
   special = false
 }
 
+resource "random_password" "kafka_svc_passwords" {
+  for_each = toset([
+    "usuarios", "produtos", "fornecimentos", "demanda",
+    "mercado", "negociacao", "pedidos", "logistica", "transportadoras"
+  ])
+  length  = 24
+  special = false
+}
+
 resource "aws_secretsmanager_secret" "redpanda" {
   name                    = "${var.project_name}/${var.environment}/redpanda"
-  description             = "Credenciais SASL SCRAM para o cluster Redpanda"
+  description             = "Credenciais SASL SCRAM para o cluster Redpanda (superuser e usuários por serviço)"
   recovery_window_in_days = 0
 
   tags = var.tags
@@ -121,6 +134,17 @@ resource "aws_secretsmanager_secret_version" "redpanda" {
     super_user     = "admin"
     super_password = random_password.redpanda_scram.result
     mechanism      = "SCRAM-SHA-256"
+    users = {
+      svc_usuarios        = random_password.kafka_svc_passwords["usuarios"].result
+      svc_produtos        = random_password.kafka_svc_passwords["produtos"].result
+      svc_fornecimentos   = random_password.kafka_svc_passwords["fornecimentos"].result
+      svc_demanda         = random_password.kafka_svc_passwords["demanda"].result
+      svc_mercado         = random_password.kafka_svc_passwords["mercado"].result
+      svc_negociacao      = random_password.kafka_svc_passwords["negociacao"].result
+      svc_pedidos         = random_password.kafka_svc_passwords["pedidos"].result
+      svc_logistica       = random_password.kafka_svc_passwords["logistica"].result
+      svc_transportadoras = random_password.kafka_svc_passwords["transportadoras"].result
+    }
   })
 }
 

@@ -33,6 +33,30 @@ variable "jwt_algorithm" {
   default     = "HS256"
 }
 
+variable "jwt_issuer" {
+  type        = string
+  description = "Issuer esperado na validação de tokens JWT RS256 emitidos pelo Identity-Service (D-12)"
+  default     = "identity-service"
+}
+
+variable "jwt_audience" {
+  type        = string
+  description = "Audience esperada na validação de tokens JWT RS256 emitidos pelo Identity-Service (D-12)"
+  default     = "b2b-platform"
+}
+
+variable "identity_base_url" {
+  type        = string
+  description = "URL base interna do Identity-Service usada pelos SDKs de validação RS256/JWKS"
+  default     = "http://usuarios-service:8101"
+}
+
+variable "jwks_url" {
+  type        = string
+  description = "Endpoint JWKS do Identity-Service para validação offline RS256"
+  default     = "http://usuarios-service:8101/.well-known/jwks.json"
+}
+
 variable "enable_rds_rotation" {
   type        = bool
   description = "Habilita rotação automática <= 90 dias das credenciais do RDS via AWS Secrets Manager (RNF-25)"

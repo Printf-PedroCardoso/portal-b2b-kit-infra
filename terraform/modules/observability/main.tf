@@ -98,7 +98,7 @@ resource "aws_sns_topic_subscription" "additional_emails" {
 
 # 3. Alarme de Falha em Instâncias de Aplicação (RNF-02, RNF-05, RNF-35)
 resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
-  count               = var.target_group_arn_suffix != "" && var.alb_arn_suffix != "" ? 1 : 0
+  count               = var.enable_alb_alarm ? 1 : 0
   alarm_name          = "${var.project_name}-${var.environment}-unhealthy-hosts-alarm"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
@@ -137,7 +137,7 @@ resource "aws_cloudwatch_metric_alarm" "kafka_consumer_lag" {
 
 # 5. Alarme de Conexões Elevadas no RDS PostgreSQL (RNF-34, RNF-10)
 resource "aws_cloudwatch_metric_alarm" "rds_high_connections" {
-  count               = var.rds_instance_id != "" ? 1 : 0
+  count               = var.enable_rds_alarm ? 1 : 0
   alarm_name          = "${var.project_name}-${var.environment}-rds-high-connections-alarm"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2

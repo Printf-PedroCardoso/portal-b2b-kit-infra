@@ -34,6 +34,7 @@ x-common-env: &common-env
   DB_POOL_MIN: "1"
   DB_POOL_MAX: "5"
   KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-${MSG_PRIVATE_IP}:19092}
+  KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-${KAFKA_BOOTSTRAP_SERVERS:-${MSG_PRIVATE_IP}:19092}}
   SCHEMA_REGISTRY_URL: ${SCHEMA_REGISTRY_URL:-http://${MSG_PRIVATE_IP}:18081}
   KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
   KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-256}
@@ -43,6 +44,11 @@ x-common-env: &common-env
   REDIS_HOST: ${MSG_PRIVATE_IP}
   REDIS_PORT: ${REDIS_PORT:-6379}
   REDIS_PASSWORD: ${REDIS_PASSWORD}
+  IDENTITY_BASE_URL: ${IDENTITY_BASE_URL:-http://usuarios-service:8101}
+  JWKS_URL: ${JWKS_URL:-http://usuarios-service:8101/.well-known/jwks.json}
+  JWT_JWKS_URL: ${JWT_JWKS_URL:-http://usuarios-service:8101/.well-known/jwks.json}
+  JWT_ISSUER: ${JWT_ISSUER:-identity-service}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-b2b-platform}
   JWT_SECRET_KEY: ${JWT_SECRET_KEY}
   JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
   ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
@@ -226,6 +232,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_USUARIOS}
       DB_SCHEMA: usuarios
       DATABASE_URL: postgresql://svc_usuarios:${DB_PASS_SVC_USUARIOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_USUARIOS:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_USUARIOS:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -250,6 +258,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_PRODUTOS}
       DB_SCHEMA: produtos
       DATABASE_URL: postgresql://svc_produtos:${DB_PASS_SVC_PRODUTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_PRODUTOS:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_PRODUTOS:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -274,6 +284,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_FORNECIMENTOS}
       DB_SCHEMA: fornecimentos
       DATABASE_URL: postgresql://svc_fornecimentos:${DB_PASS_SVC_FORNECIMENTOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_FORNECIMENTOS:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_FORNECIMENTOS:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -298,6 +310,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_DEMANDA}
       DB_SCHEMA: demanda
       DATABASE_URL: postgresql://svc_demanda:${DB_PASS_SVC_DEMANDA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_DEMANDA:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_DEMANDA:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -322,6 +336,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_MERCADO}
       DB_SCHEMA: mercado
       DATABASE_URL: postgresql://svc_mercado:${DB_PASS_SVC_MERCADO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_MERCADO:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_MERCADO:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -346,6 +362,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_NEGOCIACAO}
       DB_SCHEMA: negociacao
       DATABASE_URL: postgresql://svc_negociacao:${DB_PASS_SVC_NEGOCIACAO}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_NEGOCIACAO:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_NEGOCIACAO:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -370,6 +388,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_PEDIDOS}
       DB_SCHEMA: pedidos
       DATABASE_URL: postgresql://svc_pedidos:${DB_PASS_SVC_PEDIDOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_PEDIDOS:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_PEDIDOS:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -394,6 +414,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_LOGISTICA}
       DB_SCHEMA: logistica
       DATABASE_URL: postgresql://svc_logistica:${DB_PASS_SVC_LOGISTICA}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_LOGISTICA:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_LOGISTICA:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:
@@ -418,6 +440,8 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_TRANSPORTADORAS}
       DB_SCHEMA: transportadoras
       DATABASE_URL: postgresql://svc_transportadoras:${DB_PASS_SVC_TRANSPORTADORAS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_TRANSPORTADORAS:-${REDPANDA_SUPERUSER:-admin}}
+      KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_TRANSPORTADORAS:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol
     healthcheck: *svc-healthcheck
     logging:

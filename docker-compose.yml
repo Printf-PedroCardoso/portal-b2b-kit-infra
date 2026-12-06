@@ -32,6 +32,7 @@ x-service-common-env: &service-common-env
   DB_POOL_MIN: ${DB_POOL_MIN_SIZE:-1}
   DB_POOL_MAX: ${DB_POOL_MAX_SIZE:-5}
   KAFKA_BOOTSTRAP_SERVERS: "rp-0:9092,rp-1:9092,rp-2:9092"
+  KAFKA_BOOTSTRAP: "rp-0:9092,rp-1:9092,rp-2:9092"
   SCHEMA_REGISTRY_URL: http://rp-0:18081
   KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}
   KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-SCRAM-SHA-256}
@@ -40,6 +41,13 @@ x-service-common-env: &service-common-env
   KAFKA_SSL_CAFILE: /etc/portal-certs/ca.crt
   REDIS_HOST: redis
   REDIS_PORT: "6379"
+  IDENTITY_BASE_URL: ${IDENTITY_BASE_URL:-http://app1-usuarios:8101}
+  JWKS_URL: ${JWKS_URL:-http://app1-usuarios:8101/.well-known/jwks.json}
+  JWT_JWKS_URL: ${JWT_JWKS_URL:-http://app1-usuarios:8101/.well-known/jwks.json}
+  JWT_ISSUER: ${JWT_ISSUER:-identity-service}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-b2b-platform}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+  JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
 

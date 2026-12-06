@@ -27,6 +27,12 @@ variable "additional_alert_emails" {
   default     = []
 }
 
+variable "enable_alb_alarm" {
+  type        = bool
+  description = "Habilita o alarme de instâncias não saudáveis no ALB (evita dependência de count em atributo conhecido só após apply)"
+  default     = true
+}
+
 variable "alb_arn_suffix" {
   type        = string
   description = "ARN suffix do ALB para métricas CloudWatch"
@@ -37,6 +43,12 @@ variable "target_group_arn_suffix" {
   type        = string
   description = "ARN suffix do Target Group para métricas CloudWatch"
   default     = ""
+}
+
+variable "enable_rds_alarm" {
+  type        = bool
+  description = "Habilita o alarme de conexões elevadas no RDS"
+  default     = true
 }
 
 variable "rds_instance_id" {

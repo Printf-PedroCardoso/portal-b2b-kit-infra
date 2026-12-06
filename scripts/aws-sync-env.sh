@@ -70,6 +70,37 @@ if [[ "${ENVIRONMENT}" == "integracao" ]]; then
   HEALTH_STRICT_DEFAULT="false"
 fi
 
+# Preserva SASL_SSL e lista de brokers se a CA PEM do Redpanda ja estiver provisionada na EC2
+KAFKA_PROTOCOL_DEFAULT="PLAINTEXT"
+KAFKA_BROKERS_VALUE="${MSG_PRIVATE_IP}:19092"
+if [[ -f "${APP_DIR}/certs/redpanda/ca.crt" ]]; then
+  KAFKA_PROTOCOL_DEFAULT="SASL_SSL"
+  if [[ -f "${ENV_FILE}" ]]; then
+    EXISTING_BROKERS=$(grep -E '^KAFKA_BOOTSTRAP_SERVERS=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
+    if [[ "${EXISTING_BROKERS}" == *","* ]]; then
+      KAFKA_BROKERS_VALUE="${EXISTING_BROKERS}"
+    fi
+  fi
+fi
+
+# Helper para emitir credenciais Kafka por servico apenas quando presentes no Secrets Manager
+# (quando vazias, o docker-compose.aws.yml faz fallback automatico para REDPANDA_SUPERUSER)
+emit_kafka_svc_env() {
+  local svc_key="$1"
+  local env_suffix="$2"
+  local pass
+  pass=$(echo "${RP_JSON}" | jq -r --arg k "${svc_key}" '.users[$k] // ""')
+  if [[ -n "${pass}" ]]; then
+    printf 'KAFKA_USER_%s=%s\n' "${env_suffix}" "${svc_key}"
+    printf 'KAFKA_PASS_%s=%s\n' "${env_suffix}" "${pass}"
+  else
+    printf 'KAFKA_USER_%s=\n' "${env_suffix}"
+    printf 'KAFKA_PASS_%s=\n' "${env_suffix}"
+  fi
+}
+
+JWKS_URL_VALUE=$(echo "${JWT_JSON}" | jq -r '.jwks_url // "http://usuarios-service:8101/.well-known/jwks.json"')
+
 # .env de runtime dos serviços (RFI-09.1: NÃO inclui DB_ADMIN_USER / DB_ADMIN_PASSWORD)
 cat > "${ENV_FILE}" <<EOF
 # Gerado automaticamente por aws-sync-env.sh em $(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -84,18 +115,35 @@ RDS_HOST=${RDS_HOST}
 DB_PORT=5432
 DB_NAME=portal_b2b
 MSG_PRIVATE_IP=${MSG_PRIVATE_IP}
-KAFKA_BOOTSTRAP_SERVERS=${MSG_PRIVATE_IP}:19092
+KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BROKERS_VALUE}
+KAFKA_BOOTSTRAP=${KAFKA_BROKERS_VALUE}
 SCHEMA_REGISTRY_URL=http://${MSG_PRIVATE_IP}:18081
-KAFKA_SECURITY_PROTOCOL=PLAINTEXT
+KAFKA_SECURITY_PROTOCOL=${KAFKA_PROTOCOL_DEFAULT}
+KAFKA_SASL_MECHANISM=$(echo "${RP_JSON}" | jq -r '.mechanism // "SCRAM-SHA-256"')
+KAFKA_SSL_CAFILE=/etc/portal-certs/ca.crt
 REDPANDA_SUPERUSER=$(echo "${RP_JSON}" | jq -r '.super_user // "admin"')
 REDPANDA_SUPERUSER_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
+$(emit_kafka_svc_env "svc_usuarios" "SVC_USUARIOS")
+$(emit_kafka_svc_env "svc_produtos" "SVC_PRODUTOS")
+$(emit_kafka_svc_env "svc_fornecimentos" "SVC_FORNECIMENTOS")
+$(emit_kafka_svc_env "svc_demanda" "SVC_DEMANDA")
+$(emit_kafka_svc_env "svc_mercado" "SVC_MERCADO")
+$(emit_kafka_svc_env "svc_negociacao" "SVC_NEGOCIACAO")
+$(emit_kafka_svc_env "svc_pedidos" "SVC_PEDIDOS")
+$(emit_kafka_svc_env "svc_logistica" "SVC_LOGISTICA")
+$(emit_kafka_svc_env "svc_transportadoras" "SVC_TRANSPORTADORAS")
 
 REDIS_PORT=$(echo "${REDIS_JSON}" | jq -r '.port')
 REDIS_PASSWORD=$(echo "${REDIS_JSON}" | jq -r '.password')
 
+IDENTITY_BASE_URL=$(echo "${JWT_JSON}" | jq -r '.identity_base_url // "http://usuarios-service:8101"')
+JWKS_URL=${JWKS_URL_VALUE}
+JWT_JWKS_URL=${JWKS_URL_VALUE}
+JWT_ISSUER=$(echo "${JWT_JSON}" | jq -r '.issuer // "identity-service"')
+JWT_AUDIENCE=$(echo "${JWT_JSON}" | jq -r '.audience // "b2b-platform"')
 JWT_SECRET_KEY=$(echo "${JWT_JSON}" | jq -r '.jwt_secret_key')
-JWT_ALGORITHM=$(echo "${JWT_JSON}" | jq -r '.algorithm')
-ACCESS_TOKEN_EXPIRE_MINUTES=$(echo "${JWT_JSON}" | jq -r '.access_token_expire_minutes')
+JWT_ALGORITHM=$(echo "${JWT_JSON}" | jq -r '.algorithm // "HS256"')
+ACCESS_TOKEN_EXPIRE_MINUTES=$(echo "${JWT_JSON}" | jq -r '.access_token_expire_minutes // 15')
 
 DB_PASS_SVC_USUARIOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_usuarios')
 DB_PASS_SVC_PRODUTOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_produtos')

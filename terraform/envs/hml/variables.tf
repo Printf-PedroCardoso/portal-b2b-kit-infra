@@ -57,3 +57,15 @@ variable "certificate_arn" {
   description = "ARN do certificado ACM validado (opcional; se vazio gera autoassinado no ACM — INF-03)"
   default     = ""
 }
+
+variable "create_ecr" {
+  type        = bool
+  description = "Se false, reutiliza os repositorios ECR compartilhados (portal-b2b/*) ja existentes na conta AWS"
+  default     = false
+}
+
+variable "app_instance_type" {
+  type        = string
+  description = "Tipo das instancias EC2 de aplicacao em HML (padrao t3.large; ajustavel se a conta tiver cota de vCPU limitada)"
+  default     = "t3.large"
+}

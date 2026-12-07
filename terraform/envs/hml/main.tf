@@ -111,6 +111,7 @@ module "compute_app" {
   source                = "../../modules/compute_app"
   environment           = local.environment
   project_name          = var.project_name
+  instance_type         = var.app_instance_type
   subnet_ids            = module.network.private_app_subnet_ids
   security_group_ids    = [module.security.app_security_group_id]
   iam_instance_profile  = module.security.ec2_instance_profile_name
@@ -149,8 +150,9 @@ module "observability" {
   tags = local.standard_tags
 }
 
-# 9. Módulo de Repositórios ECR
+# 9. Módulo de Repositórios ECR (opcional em HML quando compartilha conta com integracao/prod)
 module "ecr" {
+  count        = var.create_ecr ? 1 : 0
   source       = "../../modules/ecr"
   environment  = local.environment
   project_name = var.project_name

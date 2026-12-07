@@ -15,8 +15,14 @@ on:
       - "gateway/**"
       - "frontends/**"
       - "scripts/aws-*.sh"
+      - "scripts/infra-check.sh"
+      - "scripts/init_topics.sh"
       - "database/permissions/**"
       - "observabilidade/**"
+      - ".github/workflows/deploy-infra.yml"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 env:
@@ -25,12 +31,22 @@ env:
 
 jobs:
   validate-and-scan:
-    name: Build e Trivy Scan (0 CRITICAL) — Gateway e Health-Aggregator
+    name: Gitleaks, Infra-Check e Trivy Scan (0 CRITICAL)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout do repositorio
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks — Varredura obrigatoria de credenciais (CA-07)
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:v8.21.2 \
+            detect --source="/repo" --no-git --redact --verbose
+
+      - name: Infra-Check Estatico (Compose, Topicos, Redirects, Rotacao RDS)
+        run: bash ./scripts/infra-check.sh
 
       - name: Build das imagens da Infraestrutura
         run: |
@@ -58,6 +74,7 @@ jobs:
   sync-app-nodes:
     name: Rolling Update Sequencial (app1 -> app2) via SSM
     needs: validate-and-scan
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     steps:

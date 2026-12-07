@@ -76,7 +76,7 @@ kit-integracao-infraestrutura/
 ├── docker-compose.admin.aws.yml            # PgAdmin, Kafka UI e Uptime Kuma na EC2 app1 via SSM (127.0.0.1)
 ├── checklist_producao.txt                  # Roteiro de virada para HA/produção e checklist final da Infra
 ├── Makefile                                # Atalhos locais e AWS (`make help`)
-├── CONTRACTS.md                            # Fonte única da verdade: catálogo dos 28 eventos + 9 DLTs
+├── CONTRACTS.md                            # Fonte única da verdade: catálogo dos 29 eventos + 9 DLTs
 ├── ORIENTACOES-ARQUITETURA-GRUPOS.md       # Guia unificado de diretrizes arquiteturais para os 9 grupos
 └── README.md                               # Este manual de início rápido
 ```

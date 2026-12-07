@@ -84,6 +84,77 @@ record_phase() {
   PHASE_ROWS+=("| ${phase} | \`${start_utc}\` | \`${end_utc}\` | ${dur} s | **${status}** | ${evidence} |")
 }
 
+# Helpers SSM para bootstrap automatizado pós-reconstrução das EC2 (T3 -> T5)
+get_app_instance_id() {
+  local node_label="$1"
+  aws ec2 describe-instances \
+    --region "${AWS_REGION}" \
+    --filters \
+      "Name=tag:Ambiente,Values=${ENVIRONMENT}" \
+      "Name=tag:Role,Values=Application" \
+      "Name=tag:Node,Values=${node_label}" \
+      "Name=instance-state-name,Values=running" \
+    --query "Reservations[0].Instances[0].InstanceId" \
+    --output text 2>/dev/null || echo "None"
+}
+
+wait_ssm_online() {
+  local instance_id="$1" node_label="$2"
+  echo "    [${node_label}] Aguardando SSM Agent online em ${instance_id}..."
+  for _ in $(seq 1 60); do
+    local ping_status
+    ping_status=$(aws ssm describe-instance-information \
+      --region "${AWS_REGION}" \
+      --filters "Key=InstanceIds,Values=${instance_id}" \
+      --query "InstanceInformationList[0].PingStatus" \
+      --output text 2>/dev/null || echo "None")
+    if [[ "${ping_status}" == "Online" ]]; then
+      echo "    [${node_label}] SSM Online (${instance_id})."
+      return 0
+    fi
+    sleep 10
+  done
+  echo "ERRO: Timeout aguardando SSM Online em ${node_label} (${instance_id})." >&2
+  return 1
+}
+
+run_ssm_shell() {
+  local instance_id="$1" node_label="$2" comment="$3" script_body="$4"
+  local params_json cmd_id status b64_script
+  b64_script=$(printf '%s' "${script_body}" | base64 -w0)
+  params_json=$(python3 -c 'import json, sys; print(json.dumps({"commands": ["echo " + sys.argv[1] + " | base64 -d | bash"]}))' "${b64_script}")
+  cmd_id=$(aws ssm send-command \
+    --region "${AWS_REGION}" \
+    --document-name "AWS-RunShellScript" \
+    --instance-ids "${instance_id}" \
+    --comment "${comment}" \
+    --parameters "${params_json}" \
+    --query "Command.CommandId" \
+    --output text)
+
+  for _ in $(seq 1 90); do
+    status=$(aws ssm get-command-invocation \
+      --region "${AWS_REGION}" \
+      --command-id "${cmd_id}" \
+      --instance-id "${instance_id}" \
+      --query "Status" --output text 2>/dev/null || echo "Pending")
+    if [[ "${status}" != "Pending" && "${status}" != "InProgress" && "${status}" != "Delayed" ]]; then
+      break
+    fi
+    sleep 10
+  done
+
+  if [[ "${status}" != "Success" ]]; then
+    echo "ERRO: Comando SSM falhou em ${node_label} (${instance_id}) com status=${status}:" >&2
+    aws ssm get-command-invocation \
+      --region "${AWS_REGION}" \
+      --command-id "${cmd_id}" \
+      --instance-id "${instance_id}" \
+      --query "StandardErrorContent" --output text >&2 || true
+    return 1
+  fi
+}
+
 echo "========================================================================"
 echo "  EXERCÍCIO DE RECUPERAÇÃO (RTO <= 60 min — RNF-37)"
 echo "  Ambiente: ${ENVIRONMENT} | Região: ${AWS_REGION} | Modo: ${MODE}"
@@ -103,8 +174,14 @@ fi
 (cd "${TF_DIR}" && terraform validate >/dev/null)
 
 if [[ "${MODE}" == "full-env" ]]; then
-  (cd "${TF_DIR}" && terraform apply -target=module.network -target=module.security -target=module.secrets -auto-approve)
-  P1_EVID="terraform apply (network, security, secrets) concluído"
+  (cd "${TF_DIR}" && terraform apply \
+    -target=module.network \
+    -target=module.security \
+    -target=module.secrets \
+    -target=module.observability.aws_cloudwatch_log_group.apps \
+    -target=module.observability.aws_cloudwatch_log_group.redpanda \
+    -auto-approve)
+  P1_EVID="terraform apply (network, security, secrets, log groups) concluído"
 else
   P1_EVID="terraform validate OK em envs/${ENVIRONMENT} (modo ${MODE})"
 fi
@@ -172,84 +249,50 @@ else
     echo "ERRO: EC2 de mensageria não encontrada em estado running." >&2
     exit 1
   fi
-  P3_STATUS="OK"
-  P3_EVID="EC2 msg running (${MSG_ID})"
+  if [[ "${MODE}" == "full-env" ]]; then
+    MSG_IP_T3=$(aws ec2 describe-instances \
+      --region "${AWS_REGION}" \
+      --instance-ids "${MSG_ID}" \
+      --query "Reservations[0].Instances[0].PrivateIpAddress" --output text)
+    wait_ssm_online "${MSG_ID}" "msg"
+    MSG_BOOT_CMD=$(cat <<MSGEOF
+set -euo pipefail
+for _ in \$(seq 1 60); do
+  [[ -f /var/lib/cloud/instance/boot-finished ]] && break
+  sleep 10
+done
+REDIS_PASS=\$(aws secretsmanager get-secret-value --region "${AWS_REGION}" --secret-id "${PROJECT_NAME}/${ENVIRONMENT}/redis" --query SecretString --output text | jq -r '.password')
+chown -R 101:101 /opt/redpanda/data
+docker rm -f redpanda-rp2 portal-b2b-redis 2>/dev/null || true
+docker run -d --name portal-b2b-redis --restart unless-stopped -p 6379:6379 redis:7.4.6-alpine redis-server --requirepass "\${REDIS_PASS}"
+docker run -d --name redpanda-rp2 --restart unless-stopped \
+  -p 19092:19092 -p 18081:18081 -p 33145:33145 -p 127.0.0.1:9644:9644 \
+  -v /opt/redpanda/data:/var/lib/redpanda/data \
+  docker.redpanda.com/redpandadata/redpanda:v24.1.8 \
+  redpanda start --mode=dev-container --smp=1 --memory=1G --node-id=2 \
+    --kafka-addr=external://0.0.0.0:19092 --advertise-kafka-addr="external://${MSG_IP_T3}:19092" \
+    --schema-registry-addr=0.0.0.0:18081
+for _ in \$(seq 1 30); do
+  docker exec redpanda-rp2 curl -fsS http://127.0.0.1:9644/v1/status/ready >/dev/null 2>&1 && break
+  sleep 2
+done
+MSGEOF
+)
+    echo "    [msg] Inicializando Redpanda rp-2 e Redis via SSM em ${MSG_ID}..."
+    run_ssm_shell "${MSG_ID}" "msg" "RTO Exercise Bootstrap (msg)" "${MSG_BOOT_CMD}"
+    P3_STATUS="OK"
+    P3_EVID="EC2 msg running (${MSG_ID}), Redpanda (:19092) e Redis (:6379) operacionais"
+  else
+    P3_STATUS="OK"
+    P3_EVID="EC2 msg running (${MSG_ID})"
+  fi
 fi
 P_END_UTC="$(now_utc)"; P_END_EP="$(now_epoch)"
 record_phase "T3 — Cluster Redpanda e Redis" "${P_START_UTC}" "${P_END_UTC}" "${P_START_EP}" "${P_END_EP}" "${P3_STATUS}" "${P3_EVID}"
 
 # ------------------------------------------------------------------------------
-# Helpers SSM para bootstrap automatizado pós-reconstrução das EC2 (T4 -> T5)
+# Helper de bootstrap das EC2 de aplicacao (T4 -> T5)
 # ------------------------------------------------------------------------------
-get_app_instance_id() {
-  local node_label="$1"
-  aws ec2 describe-instances \
-    --region "${AWS_REGION}" \
-    --filters \
-      "Name=tag:Ambiente,Values=${ENVIRONMENT}" \
-      "Name=tag:Role,Values=Application" \
-      "Name=tag:Node,Values=${node_label}" \
-      "Name=instance-state-name,Values=running" \
-    --query "Reservations[0].Instances[0].InstanceId" \
-    --output text 2>/dev/null || echo "None"
-}
-
-wait_ssm_online() {
-  local instance_id="$1" node_label="$2"
-  echo "    [${node_label}] Aguardando SSM Agent online em ${instance_id}..."
-  for _ in $(seq 1 60); do
-    local ping_status
-    ping_status=$(aws ssm describe-instance-information \
-      --region "${AWS_REGION}" \
-      --filters "Key=InstanceIds,Values=${instance_id}" \
-      --query "InstanceInformationList[0].PingStatus" \
-      --output text 2>/dev/null || echo "None")
-    if [[ "${ping_status}" == "Online" ]]; then
-      echo "    [${node_label}] SSM Online (${instance_id})."
-      return 0
-    fi
-    sleep 10
-  done
-  echo "ERRO: Timeout aguardando SSM Online em ${node_label} (${instance_id})." >&2
-  return 1
-}
-
-run_ssm_shell() {
-  local instance_id="$1" node_label="$2" comment="$3" script_body="$4"
-  local params_json cmd_id status
-  params_json=$(jq -nc --arg cmd "${script_body}" '{commands: [$cmd]}')
-  cmd_id=$(aws ssm send-command \
-    --region "${AWS_REGION}" \
-    --document-name "AWS-RunShellScript" \
-    --instance-ids "${instance_id}" \
-    --comment "${comment}" \
-    --parameters "${params_json}" \
-    --query "Command.CommandId" \
-    --output text)
-
-  for _ in $(seq 1 90); do
-    status=$(aws ssm get-command-invocation \
-      --region "${AWS_REGION}" \
-      --command-id "${cmd_id}" \
-      --instance-id "${instance_id}" \
-      --query "Status" --output text 2>/dev/null || echo "Pending")
-    if [[ "${status}" != "Pending" && "${status}" != "InProgress" && "${status}" != "Delayed" ]]; then
-      break
-    fi
-    sleep 10
-  done
-
-  if [[ "${status}" != "Success" ]]; then
-    echo "ERRO: Comando SSM falhou em ${node_label} (${instance_id}) com status=${status}:" >&2
-    aws ssm get-command-invocation \
-      --region "${AWS_REGION}" \
-      --command-id "${cmd_id}" \
-      --instance-id "${instance_id}" \
-      --query "StandardErrorContent" --output text >&2 || true
-    return 1
-  fi
-}
-
 bootstrap_app_nodes() {
   local saved_tags_b64="$1"
   local rds_endpoint rds_host msg_ip ecr_registry

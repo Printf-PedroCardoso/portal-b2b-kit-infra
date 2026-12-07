@@ -69,11 +69,14 @@ if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; 
   fi
 fi
 
-# RFI-14 / CA-07: verificação básica de senhas literais em services/*/docker-compose.yml
-if ! grep -En 'DB_PASSWORD=[^$]|JWT_SECRET_KEY=[^$]' services/*/docker-compose.yml >/dev/null 2>&1; then
-  ok "RFI-14 / CA-07: Nenhuma senha literal em services/*/docker-compose.yml"
+# RFI-14 / CA-07: verificação estática de credenciais literais (fallback quando gitleaks local não está instalado)
+if ! grep -En 'DB_PASSWORD=[^$]|JWT_SECRET_KEY=[^$]' services/*/docker-compose.yml >/dev/null 2>&1 \
+  && ! grep -rnE --exclude-dir=.git --exclude-dir=.terraform --exclude='*.tfstate*' --exclude='terraform.tfvars' \
+       '(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)' \
+       scripts/ gateway/ observabilidade/ services/ database/ .github/ docker-compose*.yml .env.example >/dev/null 2>&1; then
+  ok "RFI-14 / CA-07: Nenhuma credencial literal ou chave privada detectada nos arquivos versionados"
 else
-  fail "RFI-14 / CA-07: Senha literal encontrada em services/*/docker-compose.yml"
+  fail "RFI-14 / CA-07: Possível credencial literal ou chave privada detectada nos arquivos versionados"
 fi
 
 if command -v gitleaks >/dev/null 2>&1; then
@@ -82,13 +85,24 @@ if command -v gitleaks >/dev/null 2>&1; then
   else
     fail "CA-07: gitleaks reportou possíveis credenciais"
   fi
+else
+  echo "  [INFO] gitleaks não instalado localmente (execução obrigatória ativa no CI em .github/workflows/deploy-infra.yml)"
 fi
 
-# RNF-25: presença de rotação RDS <= 90 dias no Terraform
-if grep -q 'resource "aws_secretsmanager_secret_rotation"' terraform/modules/secrets/main.tf; then
-  ok "RNF-25: Recurso aws_secretsmanager_secret_rotation declarado em modules/secrets"
+# RNF-25: presença de rotação RDS e validação do intervalo <= 90 dias nos 3 ambientes
+if grep -q 'resource "aws_secretsmanager_secret_rotation"' terraform/modules/secrets/main.tf \
+  && grep -q 'automatically_after_days' terraform/modules/secrets/main.tf; then
+  rot_ok=true
+  for env in integracao hml prod; do
+    rot_days=$(grep -E '^[[:space:]]*rds_rotation_days[[:space:]]*=' "terraform/envs/${env}/main.tf" | head -n1 | awk -F'=' '{gsub(/[^0-9]/, "", $2); print $2}')
+    if [[ -z "${rot_days}" ]] || (( rot_days < 1 || rot_days > 90 )); then
+      fail "RNF-25: rds_rotation_days inválido ou > 90 em terraform/envs/${env}/main.tf (valor='${rot_days:-ausente}')"
+      rot_ok=false
+    fi
+  done
+  ${rot_ok} && ok "RNF-25: Rotação automática RDS declarada com intervalo <= 90 dias nos 3 ambientes (integracao, hml, prod)"
 else
-  fail "RNF-25: Recurso de rotação RDS ausente em modules/secrets"
+  fail "RNF-25: Recurso aws_secretsmanager_secret_rotation ou automatically_after_days ausente em modules/secrets"
 fi
 
 # RNF-21: PgAdmin servers.json e Kafka UI login configurados
@@ -98,11 +112,31 @@ else
   fail "RFI-13.1 / RNF-21: Configuração de PgAdmin/Kafka UI incompleta"
 fi
 
-# CT-E09 / CONTRACTS.md: 29 tópicos (incluindo 15 oficiais + extensões como usuario_cadastrado, demanda_cancelada, pedido_temporario_solicitado) e 9 DLTs em init_topics.sh
-if grep -q '"empresa_cadastrada"' scripts/init_topics.sh && grep -q '"usuario_cadastrado"' scripts/init_topics.sh && grep -q '"demanda_cancelada"' scripts/init_topics.sh && grep -q '"pedido_temporario_solicitado"' scripts/init_topics.sh && grep -q '"pedidos.dlt"' scripts/init_topics.sh; then
-  ok "CT-E09: scripts/init_topics.sh declara tópicos de negócio, extensões (incluindo usuario_cadastrado e pedido_temporario_solicitado) e DLTs"
+# CT-E09 / CONTRACTS.md: validação completa de todos os 29 tópicos de eventos e 9 DLTs (38 tópicos) em init_topics.sh
+EXPECTED_TOPICS=(
+  "empresa_cadastrada" "produto_cadastrado" "fornecimento_criado" "estoque_atualizado"
+  "demanda_criada" "demanda_recorrente_gerada" "modo_negociacao_definido" "leilao_iniciado"
+  "lance_realizado" "negociacao_fechada" "pedido_criado" "pedido_atualizado"
+  "solicitacao_frete_criada" "cotacao_recebida" "frete_selecionado"
+  "tenant_bloqueado" "usuario_bloqueado" "sessao_comprometida" "usuario_cadastrado"
+  "rastreio_atualizado" "entrega_concluida" "frete_indisponivel" "relogio_ajustado"
+  "produto_atualizado" "produto_excluido" "fornecimento_atualizado" "reserva_estoque_recusada"
+  "demanda_cancelada" "pedido_temporario_solicitado"
+)
+EXPECTED_DLTS=(
+  "usuarios.dlt" "produtos.dlt" "fornecimentos.dlt" "demanda.dlt" "mercado.dlt"
+  "negociacao.dlt" "pedidos.dlt" "logistica.dlt" "transportadoras.dlt"
+)
+missing_topics=()
+for t in "${EXPECTED_TOPICS[@]}" "${EXPECTED_DLTS[@]}"; do
+  if ! grep -Fq "\"${t}\"" scripts/init_topics.sh; then
+    missing_topics+=("${t}")
+  fi
+done
+if (( ${#missing_topics[@]} == 0 )); then
+  ok "CT-E09: scripts/init_topics.sh declara integralmente os ${#EXPECTED_TOPICS[@]} tópicos de eventos + ${#EXPECTED_DLTS[@]} DLTs (38 tópicos)"
 else
-  fail "CT-E09: scripts/init_topics.sh incompleto (verifique os 29 tópicos e 9 DLTs)"
+  fail "CT-E09: scripts/init_topics.sh sem os tópicos: ${missing_topics[*]}"
 fi
 
 # RNF-14: docker-compose.app3.yml atualiza gateway e health-aggregator
@@ -112,11 +146,18 @@ else
   fail "RNF-14: docker-compose.app3.yml incompleto (gateway/health-aggregator)"
 fi
 
-# RFI-05: gateway/nginx.aws.conf tem redirects sem barra final para os 7 front-ends
-if grep -q 'location = /usuarios' gateway/nginx.aws.conf && grep -q 'location = /logistica' gateway/nginx.aws.conf; then
-  ok "RFI-05: gateway/nginx.aws.conf redireciona os 7 subcaminhos de front-end"
+# RFI-05: gateway/nginx.aws.conf tem redirects sem barra final para todos os 7 front-ends
+EXPECTED_FE_REDIRECTS=("/usuarios" "/produtos" "/fornecimentos" "/demanda" "/negociacao" "/pedidos" "/logistica")
+missing_fe=()
+for fe_path in "${EXPECTED_FE_REDIRECTS[@]}"; do
+  if ! grep -Eq "location[[:space:]]*=[[:space:]]*${fe_path}[[:space:]]*\{[[:space:]]*return[[:space:]]+301[[:space:]]+${fe_path}/;" gateway/nginx.aws.conf; then
+    missing_fe+=("${fe_path}")
+  fi
+done
+if (( ${#missing_fe[@]} == 0 )); then
+  ok "RFI-05: gateway/nginx.aws.conf redireciona todos os ${#EXPECTED_FE_REDIRECTS[@]} subcaminhos de front-end (301 com barra final)"
 else
-  fail "RFI-05: gateway/nginx.aws.conf sem redirects de barra final dos front-ends"
+  fail "RFI-05: gateway/nginx.aws.conf sem redirect 301 para: ${missing_fe[*]}"
 fi
 
 echo ""

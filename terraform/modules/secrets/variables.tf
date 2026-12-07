@@ -33,6 +33,12 @@ variable "jwt_algorithm" {
   default     = "HS256"
 }
 
+variable "jwt_key_id" {
+  type        = string
+  description = "Identificador da chave RSA (kid) do Identity-Service, compartilhado entre app1 e app2 (issue #10)"
+  default     = ""
+}
+
 variable "jwt_issuer" {
   type        = string
   description = "Issuer esperado na validação de tokens JWT RS256 emitidos pelo Identity-Service (D-12)"

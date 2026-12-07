@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Sincroniza segredos do AWS Secrets Manager para:
-#   - /opt/portal-b2b/.env       (variáveis dos containers de aplicação — SEM portal_admin, RFI-09.1)
-#   - /opt/portal-b2b/.env.admin (credenciais administrativas DB_ADMIN_* e ferramentas admin)
+#   - /opt/portal-b2b/.env          (variáveis dos containers de aplicação — SEM portal_admin, RFI-09.1)
+#   - /opt/portal-b2b/.env.usuarios (chave RSA PEM multilinha e JWT_KEY_ID exclusivos do usuarios-service, issue #10)
+#   - /opt/portal-b2b/.env.admin    (credenciais administrativas DB_ADMIN_* e ferramentas admin)
 # Executado nas EC2 app1 e app2 (usa a IAM Role da própria instância).
 #
 # Uso:
@@ -60,6 +61,7 @@ RP_JSON=$(aws secretsmanager get-secret-value \
   --query SecretString --output text 2>/dev/null || echo '{}')
 
 ENV_FILE="${APP_DIR}/.env"
+USUARIOS_ENV_FILE="${APP_DIR}/.env.usuarios"
 ADMIN_ENV_FILE="${APP_DIR}/.env.admin"
 TAGS_FILE="${APP_DIR}/.env.tags"
 mkdir -p "${APP_DIR}/certs/redpanda"
@@ -100,6 +102,8 @@ emit_kafka_svc_env() {
 }
 
 JWKS_URL_VALUE=$(echo "${JWT_JSON}" | jq -r '.jwks_url // "http://usuarios-service:8101/.well-known/jwks.json"')
+JWT_KEY_ID_VALUE=$(echo "${JWT_JSON}" | jq -r --arg env "${ENVIRONMENT}" '.key_id // ("portal-b2b-" + $env + "-rsa-1")')
+JWT_RSA_PRIVATE_KEY_PEM_VALUE=$(echo "${JWT_JSON}" | jq -r '.rsa_private_key_pem // ""')
 
 # .env de runtime dos serviços (RFI-09.1: NÃO inclui DB_ADMIN_USER / DB_ADMIN_PASSWORD)
 cat > "${ENV_FILE}" <<EOF
@@ -171,8 +175,20 @@ KAFKA_UI_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
 KAFKA_TRUSTSTORE_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
 EOF
 
-chmod 600 "${ENV_FILE}" "${ADMIN_ENV_FILE}"
+# .env.usuarios exclusivo do usuarios-service (Identity-Service - RS256/JWKS, issue #10)
+# Isola JWT_RSA_PRIVATE_KEY_PEM (multilinha com quebras de linha reais) fora do .env compartilhado.
+{
+  printf '# Credenciais exclusivas do usuarios-service (Identity-Service RS256 — issue #10)\n'
+  printf 'JWT_KEY_ID=%s\n' "${JWT_KEY_ID_VALUE}"
+  if [[ -n "${JWT_RSA_PRIVATE_KEY_PEM_VALUE}" ]]; then
+    printf 'JWT_RSA_PRIVATE_KEY_PEM="%s"\n' "${JWT_RSA_PRIVATE_KEY_PEM_VALUE}"
+  else
+    echo "AVISO: rsa_private_key_pem ausente em ${PROJECT_NAME}/${ENVIRONMENT}/auth-jwt; execute terraform apply antes de subir o usuarios-service." >&2
+  fi
+} > "${USUARIOS_ENV_FILE}"
+
+chmod 600 "${ENV_FILE}" "${USUARIOS_ENV_FILE}" "${ADMIN_ENV_FILE}"
 touch "${TAGS_FILE}"
 chmod 600 "${TAGS_FILE}"
 
-echo "==> Arquivos ${ENV_FILE} e ${ADMIN_ENV_FILE} gerados com sucesso (permissão 600, nó=${NODE_NAME})."
+echo "==> Arquivos ${ENV_FILE}, ${USUARIOS_ENV_FILE} e ${ADMIN_ENV_FILE} gerados com sucesso (permissão 600, nó=${NODE_NAME})."

@@ -82,7 +82,16 @@ resource "aws_secretsmanager_secret_rotation" "database" {
   }
 }
 
-# 2. Segredo de Autenticação JWT (RNF-17)
+# 2. Segredo de Autenticação JWT (RNF-17, D-12 — RS256/JWKS + fallback HS256)
+resource "tls_private_key" "jwt_rsa" {
+  algorithm = "RSA"
+  rsa_bits  = 2048
+}
+
+locals {
+  effective_jwt_key_id = var.jwt_key_id != "" ? var.jwt_key_id : "${var.project_name}-${var.environment}-rsa-1"
+}
+
 resource "aws_secretsmanager_secret" "jwt" {
   name                    = "${var.project_name}/${var.environment}/auth-jwt"
   description             = "Chaves e segredos criptograficos para assinatura JWT"
@@ -96,6 +105,8 @@ resource "aws_secretsmanager_secret_version" "jwt" {
   secret_string = jsonencode({
     jwt_secret_key               = var.jwt_secret_key
     algorithm                    = var.jwt_algorithm
+    key_id                       = local.effective_jwt_key_id
+    rsa_private_key_pem          = trimspace(tls_private_key.jwt_rsa.private_key_pem_pkcs8)
     issuer                       = var.jwt_issuer
     audience                     = var.jwt_audience
     identity_base_url            = var.identity_base_url

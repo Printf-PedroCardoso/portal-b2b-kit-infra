@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 28 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
+# Script de Inicialização dos 29 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
 # Atende a: CT-E09 (15 tópicos oficiais + extensões documentadas, 3 partições),
 #           RFI-07 (replicação 3), RNF-42 (min.insync.replicas=2),
 #           RNF-43 (retenção 7d / DLT 14d), RNF-11 (max.message.bytes=262144),
@@ -53,10 +53,11 @@ TOPICS=(
   "solicitacao_frete_criada"
   "cotacao_recebida"
   "frete_selecionado"
-  # Tópicos de governança e segurança do Identity-Service (issue #2)
+  # Tópicos de governança e segurança do Identity-Service (issues #2 e #10)
   "tenant_bloqueado"
   "usuario_bloqueado"
   "sessao_comprometida"
+  "usuario_cadastrado"
   # Tópicos de Logística e Transporte (issue #5)
   "rastreio_atualizado"
   "entrega_concluida"
@@ -142,7 +143,7 @@ if [[ "${SECURITY_PROTOCOL}" == "SASL_SSL" || "${SECURITY_PROTOCOL}" == "SASL_PL
   fi
 fi
 
-# 2. Cria/ajusta os 28 tópicos oficiais (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
+# 2. Cria/ajusta os 29 tópicos oficiais (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
 echo "==> Inicializando ${#TOPICS[@]} tópicos oficiais no Redpanda (partições=${PARTITIONS}, réplicas=${REPLICATION}, min.isr=${MIN_ISR}, retenção=7d, max.bytes=${MAX_MSG_BYTES})..."
 for topic in "${TOPICS[@]}"; do
   echo "--> Tópico: ${topic}"

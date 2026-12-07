@@ -76,6 +76,7 @@ resource "aws_secretsmanager_secret_rotation" "database" {
   count               = var.enable_rds_rotation ? 1 : 0
   secret_id           = aws_secretsmanager_secret.database.id
   rotation_lambda_arn = aws_serverlessapplicationrepository_cloudformation_stack.rds_rotation[0].outputs["RotationLambdaARN"]
+  rotate_immediately  = false # Ativa politica de rotacao <= 90 dias (RNF-25) sem quebrar conexoes/Multi-AZ durante o apply
 
   rotation_rules {
     automatically_after_days = var.rds_rotation_days # RNF-25: <= 90 dias

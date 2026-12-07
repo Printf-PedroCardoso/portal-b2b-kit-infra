@@ -63,7 +63,7 @@ module "secrets" {
   db_admin_password           = var.db_admin_password
   db_ddl_password             = var.db_ddl_password
   jwt_secret_key              = var.jwt_secret_key
-  enable_rds_rotation         = false # Economia/continuidade em integracao; trocar para true na entrega/producao (RNF-25)
+  enable_rds_rotation         = true # RNF-25: rotacao automatica <= 90 dias ativa em producao/entrega
   rds_rotation_days           = 90
   rds_host                    = split(":", module.rds.endpoint)[0]
   rotation_subnet_ids         = module.network.private_app_subnet_ids
@@ -82,7 +82,7 @@ module "rds" {
   security_group_id       = module.security.rds_security_group_id
   allocated_storage       = 50
   max_allocated_storage   = 200
-  multi_az                = false # Economia de creditos em integracao; voltar para true na entrega/INF-06
+  multi_az                = true # INF-06: RDS Multi-AZ primario + standby ativo em producao/entrega
   apply_immediately       = true
   backup_retention_period = 7
   deletion_protection     = false
@@ -178,11 +178,11 @@ module "scheduler" {
   source                     = "../../modules/scheduler"
   environment                = local.environment
   project_name               = var.project_name
+  enabled                    = false # Desabilitado para entrega/apresentacao 24x7 (RNF-01)
   rds_instance_id            = "${var.project_name}-${local.environment}-rds"
   stop_ec2_instance_ids      = concat(module.compute_app.instance_ids, [module.compute_msg.instance_id])
   start_msg_ec2_instance_ids = [module.compute_msg.instance_id]
-  # Enquanto estiver em desenvolvimento, liga apenas app1 (app2 fica parada economizando créditos).
-  # Para voltar ao ativo-ativo na entrega/testes de carga, troque para: module.compute_app.instance_ids
-  start_app_ec2_instance_ids = [module.compute_app.instance_ids[0]]
+  # Ativo-ativo em producao/entrega (app1 + app2 - INF-04)
+  start_app_ec2_instance_ids = module.compute_app.instance_ids
   tags                       = local.standard_tags
 }

@@ -23,9 +23,8 @@ env:
   AWS_REGION: us-east-2
   ENVIRONMENT: integracao
   RDS_IDENTIFIER: portal-b2b-integracao-rds
-  # Enquanto estiver em desenvolvimento, liga apenas app1 (app2 fica parada economizando creditos).
-  # Para voltar ao ativo-ativo na entrega/testes de carga, troque para: app1,app2
-  ACTIVE_APP_NODES: app1
+  # Modo producao/entrega ativo-ativo (app1 + app2 - INF-04)
+  ACTIVE_APP_NODES: app1,app2
 
 jobs:
   power-manage:

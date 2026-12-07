@@ -193,7 +193,7 @@ AKAPI
     - address: 127.0.0.1
       port: 9092
       name: internal
-      authentication_method: none
+      authentication_method: sasl
     - address: 0.0.0.0
       port: 19092
       name: external
@@ -217,8 +217,11 @@ schema_registry:
       port: 18081
 schema_registry_client:
   brokers:
-    - address: 127.0.0.1
-      port: 9092
+    - address: ${my_ip}
+      port: 19092
+  broker_tls:
+    enabled: true
+    truststore_file: /etc/redpanda/certs/ca.crt
 SR
 )
   fi

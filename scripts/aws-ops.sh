@@ -49,6 +49,9 @@ Conexao interativa (SSM Session Manager):
   ssh <app1|app2|msg>                 Abre terminal interativo na EC2
   rds-tunnel [porta_local]            Abre tunel SSM local -> RDS:5432 (padrao: 5432)
   rds-creds                           Exibe endpoint e credenciais do RDS (Secrets Manager)
+  pgadmin [porta_local]               Abre tunel SSM para o PgAdmin web na app1 (padrao: 5050)
+  kafka-ui [porta_local]              Abre tunel SSM para o Kafka UI na app1 (padrao: 8090)
+  uptime-kuma [porta_local]           Abre tunel SSM para o Uptime Kuma na app1 (padrao: 3001)
 
 Status, validacao e monitoramento:
   status                              Status das EC2 (app1/app2/msg), SSM e RDS
@@ -328,6 +331,47 @@ cmd_rds_tunnel() {
     --region "${AWS_REGION}" \
     --target "${id}" \
     --document-name "AWS-StartPortForwardingSessionToRemoteHost" \
+    --parameters "${params_json}"
+}
+
+cmd_admin_tunnel() {
+  local tool="$1"
+  local remote_port="$2"
+  local local_port="${3:-${remote_port}}"
+
+  if ! command -v session-manager-plugin >/dev/null 2>&1; then
+    echo "ERRO: 'session-manager-plugin' nao esta instalado." >&2
+    echo "Instale em: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html" >&2
+    exit 1
+  fi
+
+  local id
+  id=$(get_instance_id "app1")
+  local params_json
+  params_json=$(printf '{"portNumber":["%s"],"localPortNumber":["%s"]}' "${remote_port}" "${local_port}")
+
+  echo "========================================================================"
+  echo "  Tunel SSM -> ${tool} (app1 / ${id})"
+  echo "========================================================================"
+  echo "  URL Local   : http://127.0.0.1:${local_port}"
+  case "${tool}" in
+    PgAdmin)
+      echo "  Login       : admin@portalb2b.com"
+      echo "  Senha       : ./scripts/aws-ops.sh rds-creds (campo 'password')"
+      ;;
+    "Kafka UI")
+      echo "  Usuario     : admin"
+      echo "  Senha       : aws secretsmanager get-secret-value --region ${AWS_REGION} --secret-id ${PROJECT_NAME}/${ENVIRONMENT}/redpanda --query SecretString --output text | jq -r .super_password"
+      ;;
+  esac
+  echo "========================================================================"
+  echo "Mantenha este terminal aberto enquanto usa o ${tool}."
+  echo ""
+
+  exec aws ssm start-session \
+    --region "${AWS_REGION}" \
+    --target "${id}" \
+    --document-name "AWS-StartPortForwardingSession" \
     --parameters "${params_json}"
 }
 
@@ -913,6 +957,15 @@ main() {
       ;;
     rds-tunnel|tunnel-rds)
       cmd_rds_tunnel "$@"
+      ;;
+    pgadmin)
+      cmd_admin_tunnel "PgAdmin" "5050" "${1:-5050}"
+      ;;
+    kafka-ui|kafka)
+      cmd_admin_tunnel "Kafka UI" "8090" "${1:-8090}"
+      ;;
+    uptime-kuma|kuma)
+      cmd_admin_tunnel "Uptime Kuma" "3001" "${1:-3001}"
       ;;
     rds-creds|db-creds)
       cmd_rds_creds

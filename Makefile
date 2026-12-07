@@ -6,6 +6,7 @@
 .PHONY: help env certs infra-up infra-down up down ps logs clean init-topics \
 	deploy rolling-update infra-check scan \
 	aws-app1 aws-app2 aws-msg aws-status aws-ps aws-check \
+	aws-pgadmin aws-kafka-ui aws-uptime-kuma aws-rds-tunnel \
 	aws-secrets aws-deploy-all aws-workflows \
 	aws-logs aws-rds-logs aws-sync aws-rds-init aws-rds-migrate aws-rds-reset
 
@@ -34,6 +35,10 @@ help:
 	@echo "  make aws-app1         Conecta via SSM na EC2 app1"
 	@echo "  make aws-app2         Conecta via SSM na EC2 app2"
 	@echo "  make aws-msg          Conecta via SSM na EC2 de mensageria (rp-2)"
+	@echo "  make aws-pgadmin      Abre túnel SSM para o PgAdmin web (http://127.0.0.1:5050; opcional PORT=5050)"
+	@echo "  make aws-kafka-ui     Abre túnel SSM para o Kafka UI (http://127.0.0.1:8090; opcional PORT=8090)"
+	@echo "  make aws-uptime-kuma  Abre túnel SSM para o Uptime Kuma (http://127.0.0.1:3001; opcional PORT=3001)"
+	@echo "  make aws-rds-tunnel   Abre túnel SSM direto para o RDS:5432 (opcional PORT=5432)"
 	@echo "  make aws-status       Mostra status das EC2, SSM Agent e Amazon RDS"
 	@echo "  make aws-ps           Lista containers em tabela compacta (1 linha/container; NODE=app1|app2|msg|all)"
 	@echo "  make aws-check        Valida toda a infra na AWS (EC2, SSM, RDS, ALB, 301, /health/ready, containers)"
@@ -141,6 +146,18 @@ aws-app2:
 
 aws-msg:
 	@./scripts/aws-ops.sh ssh msg
+
+aws-pgadmin:
+	@./scripts/aws-ops.sh pgadmin $(if $(PORT),$(PORT),5050)
+
+aws-kafka-ui:
+	@./scripts/aws-ops.sh kafka-ui $(if $(PORT),$(PORT),8090)
+
+aws-uptime-kuma:
+	@./scripts/aws-ops.sh uptime-kuma $(if $(PORT),$(PORT),3001)
+
+aws-rds-tunnel:
+	@./scripts/aws-ops.sh rds-tunnel $(if $(PORT),$(PORT),5432)
 
 aws-status:
 	@./scripts/aws-ops.sh status

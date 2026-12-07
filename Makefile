@@ -7,6 +7,7 @@
 	deploy rolling-update infra-check scan \
 	aws-app1 aws-app2 aws-msg aws-status aws-ps aws-check \
 	aws-pgadmin aws-kafka-ui aws-uptime-kuma aws-rds-tunnel \
+	aws-test-all aws-test-borda aws-test-ratelimit aws-test-redpanda aws-test-seguranca aws-test-failover \
 	aws-secrets aws-deploy-all aws-workflows \
 	aws-logs aws-rds-logs aws-sync aws-rds-init aws-rds-migrate aws-rds-reset
 
@@ -50,6 +51,14 @@ help:
 	@echo "  make aws-sync         Faz git pull em app1 e app2"
 	@echo "  make aws-rds-migrate  Aplica migrations pendentes do zzMaverick/BDSD no RDS"
 	@echo "  make aws-rds-reset    Reseta portal_b2b do zero no RDS e aplica BDSD (pede confirmacao)"
+	@echo ""
+	@echo "  [TESTES & PROVAS DE BANCA — AWS (via scripts/aws-demo-tests.sh)]"
+	@echo "  make aws-test-all        Roda todos os testes nao-destrutivos (borda + redpanda + seguranca + ratelimit)"
+	@echo "  make aws-test-borda      Valida Redirect 301, HTTPS, balanceamento app1/app2, 9 APIs, 7 Fronts e JWKS"
+	@echo "  make aws-test-redpanda   Valida 3 brokers (2+1), bloqueio sem TLS, 29 topicos+9 DLTs RF=3 e BACKWARD"
+	@echo "  make aws-test-seguranca  Valida SGs sem SSH/0.0.0.0, RDS Multi-AZ, rotacao 90d, .env segregado e ECR"
+	@echo "  make aws-test-ratelimit  Valida Rate Limiting (HTTP 429) e limite de payload > 1MB (HTTP 413)"
+	@echo "  make aws-test-failover   Demo ao vivo: para gateway na app1, prova continuidade via app2 e religa"
 	@echo "========================================================================"
 
 env:
@@ -194,3 +203,24 @@ aws-rds-migrate:
 
 aws-rds-reset:
 	@./scripts/aws-ops.sh rds-reset
+
+# ==============================================================================
+# Testes e Provas de Banca AWS (scripts/aws-demo-tests.sh)
+# ==============================================================================
+aws-test-all:
+	@./scripts/aws-demo-tests.sh all
+
+aws-test-borda:
+	@./scripts/aws-demo-tests.sh borda
+
+aws-test-redpanda:
+	@./scripts/aws-demo-tests.sh redpanda
+
+aws-test-seguranca:
+	@./scripts/aws-demo-tests.sh seguranca
+
+aws-test-ratelimit:
+	@./scripts/aws-demo-tests.sh ratelimit
+
+aws-test-failover:
+	@./scripts/aws-demo-tests.sh failover

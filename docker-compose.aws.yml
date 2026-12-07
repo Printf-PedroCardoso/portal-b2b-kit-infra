@@ -388,6 +388,7 @@ services:
       DB_PASSWORD: ${DB_PASS_SVC_PEDIDOS}
       DB_SCHEMA: pedidos
       DATABASE_URL: postgresql://svc_pedidos:${DB_PASS_SVC_PEDIDOS}@${RDS_HOST}:${DB_PORT:-5432}/${DB_NAME:-portal_b2b}?sslmode=require
+      PEDIDOS_BDSD_HIBRIDO: "1"
       KAFKA_SASL_USERNAME: ${KAFKA_USER_SVC_PEDIDOS:-${REDPANDA_SUPERUSER:-admin}}
       KAFKA_SASL_PASSWORD: ${KAFKA_PASS_SVC_PEDIDOS:-${REDPANDA_SUPERUSER_PASSWORD:-}}
     volumes: *svc-certs-vol

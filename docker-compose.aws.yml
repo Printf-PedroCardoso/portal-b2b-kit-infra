@@ -196,6 +196,12 @@ services:
     container_name: frontends
     restart: unless-stopped
     mem_limit: 128m
+    environment:
+      AUTH_MODE: ${FRONTEND_AUTH_MODE:-identity}
+      SESSION_SECRET: ${FRONTEND_SESSION_SECRET:-${JWT_SECRET_KEY}}
+      IDENTITY_BASE_URL: ${IDENTITY_BASE_URL:-http://usuarios-service:8101}
+      LOGISTICA_BASE_URL: ${LOGISTICA_BASE_URL:-http://logistica-service:8108}
+      DEMANDA_BASE_URL: ${DEMANDA_BASE_URL:-http://demanda-service:8104}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1"]
       interval: 15s

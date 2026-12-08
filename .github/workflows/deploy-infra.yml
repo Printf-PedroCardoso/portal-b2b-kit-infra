@@ -121,9 +121,10 @@ jobs:
                 "chmod +x scripts/*.sh",
                 "mkdir -p /opt/portal-b2b/certs/redpanda",
                 "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build health-aggregator gateway",
+                "if grep -q '^TAG_FRONTENDS=' .env.tags 2>/dev/null; then docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --no-deps frontends; fi",
                 "for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/health/live >/dev/null && curl -fsS http://127.0.0.1:8080/health/ready >/dev/null && break; sleep 3; done",
                 "curl -fsS http://127.0.0.1:8080/health/ready",
-                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway"
+                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway frontends"
               ]' \
               --query "Command.CommandId" \
               --output text)

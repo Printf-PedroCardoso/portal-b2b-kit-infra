@@ -104,6 +104,10 @@ emit_kafka_svc_env() {
 JWKS_URL_VALUE=$(echo "${JWT_JSON}" | jq -r '.jwks_url // "http://usuarios-service:8101/.well-known/jwks.json"')
 JWT_KEY_ID_VALUE=$(echo "${JWT_JSON}" | jq -r --arg env "${ENVIRONMENT}" '.key_id // ("portal-b2b-" + $env + "-rsa-1")')
 JWT_RSA_PRIVATE_KEY_PEM_VALUE=$(echo "${JWT_JSON}" | jq -r '.rsa_private_key_pem // ""')
+FRONTEND_SESSION_SECRET_VALUE=$(echo "${JWT_JSON}" | jq -r '.frontend_session_secret // ""')
+if [[ -z "${FRONTEND_SESSION_SECRET_VALUE}" ]]; then
+  FRONTEND_SESSION_SECRET_VALUE=$(printf 'frontend-session:%s' "$(echo "${JWT_JSON}" | jq -r '.jwt_secret_key')" | sha256sum | awk '{print $1}')
+fi
 
 # .env de runtime dos serviços (RFI-09.1: NÃO inclui DB_ADMIN_USER / DB_ADMIN_PASSWORD)
 cat > "${ENV_FILE}" <<EOF
@@ -148,6 +152,11 @@ JWT_AUDIENCE=$(echo "${JWT_JSON}" | jq -r '.audience // "b2b-platform"')
 JWT_SECRET_KEY=$(echo "${JWT_JSON}" | jq -r '.jwt_secret_key')
 JWT_ALGORITHM=$(echo "${JWT_JSON}" | jq -r '.algorithm // "HS256"')
 ACCESS_TOKEN_EXPIRE_MINUTES=$(echo "${JWT_JSON}" | jq -r '.access_token_expire_minutes // 15')
+
+FRONTEND_AUTH_MODE=identity
+FRONTEND_SESSION_SECRET=${FRONTEND_SESSION_SECRET_VALUE}
+LOGISTICA_BASE_URL=http://logistica-service:8108
+DEMANDA_BASE_URL=http://demanda-service:8104
 
 DB_PASS_SVC_USUARIOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_usuarios')
 DB_PASS_SVC_PRODUTOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_produtos')

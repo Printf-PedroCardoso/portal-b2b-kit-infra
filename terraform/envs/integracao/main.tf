@@ -178,7 +178,7 @@ module "scheduler" {
   source                     = "../../modules/scheduler"
   environment                = local.environment
   project_name               = var.project_name
-  enabled                    = false # Desabilitado para entrega/apresentacao 24x7 (RNF-01)
+  enabled                    = true # Agendamento ativo: desliga 00:00 BRT e liga 09:50-09:58 BRT para economia de recursos
   rds_instance_id            = "${var.project_name}-${local.environment}-rds"
   stop_ec2_instance_ids      = concat(module.compute_app.instance_ids, [module.compute_msg.instance_id])
   start_msg_ec2_instance_ids = [module.compute_msg.instance_id]

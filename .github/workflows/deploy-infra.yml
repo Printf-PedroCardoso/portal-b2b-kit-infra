@@ -29,6 +29,11 @@ env:
   AWS_REGION: us-east-2
   ENVIRONMENT: integracao
 
+# Evita rolling updates simultaneos de infra/gateway nas mesmas instancias (issue #17)
+concurrency:
+  group: deploy-infra-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   validate-and-scan:
     name: Gitleaks, Infra-Check e Trivy Scan (0 CRITICAL)

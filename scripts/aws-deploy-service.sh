@@ -45,6 +45,16 @@ fi
 cd "${APP_DIR}"
 mkdir -p "${APP_DIR}/certs/redpanda"
 
+# Serializa deploys concorrentes do mesmo servico nesta instancia (defesa em profundidade, issue #17)
+if command -v flock >/dev/null 2>&1; then
+  SVC_LOCK_FILE="/tmp/portal-b2b-deploy-${SERVICE_NAME}.lock"
+  exec 9>"${SVC_LOCK_FILE}"
+  if ! flock -w 180 9; then
+    echo "ERRO: Timeout (180s) aguardando lock de deploy em andamento para ${SERVICE_NAME}." >&2
+    exit 1
+  fi
+fi
+
 # Extrai variaveis sem dar 'source' no .env
 # (evita erro de shell caso senhas/JWT contenham caracteres especiais como ; & $ !)
 AWS_REGION=$(grep -E '^AWS_REGION=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- | tr -d "\"'")
@@ -55,14 +65,24 @@ echo "==> [$(hostname)] Fazendo login no Amazon ECR (${ECR_REGISTRY})..."
 aws ecr get-login-password --region "${AWS_REGION}" \
   | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
 
-touch "${TAGS_FILE}"
-chmod 600 "${TAGS_FILE}"
+# Protege escrita concorrente em .env.tags quando multiplos servicos fazem deploy simultaneo
+update_tags_file() {
+  touch "${TAGS_FILE}"
+  chmod 600 "${TAGS_FILE}"
+  if grep -q "^${TAG_VAR}=" "${TAGS_FILE}"; then
+    sed -i "s|^${TAG_VAR}=.*|${TAG_VAR}=${IMAGE_TAG}|" "${TAGS_FILE}"
+  else
+    echo "${TAG_VAR}=${IMAGE_TAG}" >> "${TAGS_FILE}"
+  fi
+}
 
-# Atualiza ou adiciona a tag do servico em .env.tags
-if grep -q "^${TAG_VAR}=" "${TAGS_FILE}"; then
-  sed -i "s|^${TAG_VAR}=.*|${TAG_VAR}=${IMAGE_TAG}|" "${TAGS_FILE}"
+if command -v flock >/dev/null 2>&1; then
+  (
+    flock -w 60 8 || { echo "ERRO: Timeout aguardando lock de ${TAGS_FILE}." >&2; exit 1; }
+    update_tags_file
+  ) 8>"/tmp/portal-b2b-env-tags.lock"
 else
-  echo "${TAG_VAR}=${IMAGE_TAG}" >> "${TAGS_FILE}"
+  update_tags_file
 fi
 
 echo "==> [$(hostname)] Baixando imagem ${ECR_REGISTRY}/portal-b2b/${SERVICE_NAME}:${IMAGE_TAG}..."

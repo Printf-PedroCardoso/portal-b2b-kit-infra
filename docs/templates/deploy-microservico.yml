@@ -28,6 +28,12 @@ env:
   AWS_REGION: us-east-2
   ENVIRONMENT: integracao
 
+# Enfileira deploys simultaneos do mesmo workflow/servico sem cancelar o que ja esta em andamento (issue #17)
+# Usa github.workflow no grupo para suportar monorepos com multiplos servicos independentes.
+concurrency:
+  group: deploy-${{ github.repository }}-${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     name: Build, Trivy Scan, Push ECR e Rolling Update (app1 -> app2)
@@ -53,7 +59,7 @@ jobs:
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          IMAGE_TAG="run-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          IMAGE_TAG="run-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA::7}"
           FULL_IMAGE="${ECR_REGISTRY}/portal-b2b/${SERVICE_NAME}:${IMAGE_TAG}"
           echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
           echo "full_image=${FULL_IMAGE}" >> "$GITHUB_OUTPUT"

@@ -25,7 +25,7 @@ bash ./scripts/gen_certs.sh
 echo "==> [2/4] Subindo infraestrutura e instâncias ativo-ativo app1 e app2..."
 docker compose up -d --build
 
-echo "==> [3/4] Aguardando Redpanda e inicializando 29 tópicos + DLTs + Schema Registry BACKWARD..."
+echo "==> [3/4] Aguardando Redpanda e inicializando 30 tópicos + DLTs + Schema Registry BACKWARD..."
 for i in $(seq 1 30); do
   if docker exec portal-b2b-rp-0 curl -fsS http://127.0.0.1:9644/v1/status/ready >/dev/null 2>&1; then
     break

@@ -429,4 +429,4 @@ Abaixo listamos as mensagens de erro mais frequentes enfrentadas por quem está 
 
 Parabéns! Agora você compreende a lógica, os comandos, a governança de custos e a resolução de problemas em ambientes de nuvem com Terraform.
 
-Quando estiver pronto para ver os 9 microsserviços, o cluster Redpanda (**29 tópicos + 9 DLTs**), o PostgreSQL 17 (`BDSD`), o Redis e as interfaces rodando juntos na sua máquina local com um único comando, siga o guia rápido no [**`README.md`**](../README.md) da raiz do repositório!
+Quando estiver pronto para ver os 9 microsserviços, o cluster Redpanda (**30 tópicos + 9 DLTs**), o PostgreSQL 17 (`BDSD`), o Redis e as interfaces rodando juntos na sua máquina local com um único comando, siga o guia rápido no [**`README.md`**](../README.md) da raiz do repositório!

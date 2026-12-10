@@ -412,7 +412,7 @@ $$\text{Rede} \longrightarrow \text{RDS PostgreSQL} \longrightarrow \text{Redpan
 flowchart TD
   Step1["1. Declaração do Incidente\n(Líder de Infraestrutura assume o comando)"] --> Step2["2. Restauração da Rede (VPC, Subnets, SGs, Rotas)\n`terraform apply -target=module.network`"]
   Step2 --> Step3["3. Restauração do RDS Multi-AZ\nPoint-in-Time Recovery ou Snapshot Recente\nValidação de Schemas e Roles"]
-  Step3 --> Step4["4. Restauração do Cluster Redpanda e Redis\nSubida dos 3 brokers (rp-0, rp-1, rp-2) e Redis\nCriação dos 29 tópicos + 9 DLTs e validação do ISR=3"]
+  Step3 --> Step4["4. Restauração do Cluster Redpanda e Redis\nSubida dos 3 brokers (rp-0, rp-1, rp-2) e Redis\nCriação dos 30 tópicos + 9 DLTs e validação do ISR=3"]
   Step4 --> Step5["5. Deploy das Instâncias de Aplicação\nExecução dos Jobs de Migração (portal_ddl)\nSubida dos 9 microsserviços e 7 front-ends"]
   Step5 --> Step6["6. Habilitação do ALB e Verificação de Borda\nChecagem profunda /health/ready\nLiberação do DNS Route 53"]
   Step6 --> Step7["7. Encerramento do Incidente e Post-Mortem\nEmissão de relatório técnico"]
@@ -442,7 +442,7 @@ flowchart TD
      ```bash
      rpk cluster info --brokers localhost:19092
      ```
-   - Executar o job de criação e verificação dos **29 tópicos oficiais** (15 de negócio de `CT-E09` + 14 extensões documentadas em `CONTRACTS.md`) com fator de replicação 3, `min.insync.replicas=2`, `max.message.bytes=262144`, Schema Registry em modo `BACKWARD` e TLS + SASL/SCRAM-SHA-256 via `scripts/aws-setup-redpanda-cluster.sh` e `scripts/init_topics.sh`, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
+   - Executar o job de criação e verificação dos **30 tópicos oficiais** (15 de negócio de `CT-E09` + 15 extensões documentadas em `CONTRACTS.md`) com fator de replicação 3, `min.insync.replicas=2`, `max.message.bytes=262144`, Schema Registry em modo `BACKWARD` e TLS + SASL/SCRAM-SHA-256 via `scripts/aws-setup-redpanda-cluster.sh` e `scripts/init_topics.sh`, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
 5. **Deploy das Aplicações e Migrações:**
    - Executar os jobs de migração do repositório `zzMaverick/BDSD` via `scripts/aws-init-rds.sh` / `scripts/aws-migrate-rds.sh`.
    - Inicializar os containers de aplicação via `scripts/deploy.sh` (PoC local) ou `docker-compose.aws.yml --profile redpanda-cluster` + CI/CD rolling update (`app1` → `app2`, `RFI-15`).

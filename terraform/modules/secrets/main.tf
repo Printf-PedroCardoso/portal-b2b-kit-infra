@@ -182,3 +182,27 @@ resource "aws_secretsmanager_secret_version" "redis" {
     port     = 6379
   })
 }
+
+# 5. Segredo permanente do usuarios-service: recuperacao de senha (Resend) e feature flags (issue #15)
+# A chave resend_api_key eh populada fora do Terraform (via AWS CLI/Console) e preservada via ignore_changes.
+resource "aws_secretsmanager_secret" "usuarios_email" {
+  name                    = "${var.project_name}/${var.environment}/usuarios-email"
+  description             = "Configuracoes de e-mail (Resend) e switches de eventos do usuarios-service (issue #15)"
+  recovery_window_in_days = 0
+
+  tags = var.tags
+}
+
+resource "aws_secretsmanager_secret_version" "usuarios_email" {
+  secret_id = aws_secretsmanager_secret.usuarios_email.id
+  secret_string = jsonencode({
+    password_reset_enabled    = "false"
+    password_reset_email_from = "Portal B2B <nao-responda@matheus-alves.dev>"
+    resend_api_key            = ""
+    empresa_event_enabled     = "false"
+  })
+
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}

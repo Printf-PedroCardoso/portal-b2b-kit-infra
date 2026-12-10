@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 29 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
+# Script de Inicialização dos 30 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
 # Atende a: CT-E09 (15 tópicos oficiais + extensões documentadas, 3 partições),
 #           RFI-07 (replicação 3), RNF-42 (min.insync.replicas=2),
 #           RNF-43 (retenção 7d / DLT 14d), RNF-11 (max.message.bytes=262144),
@@ -83,6 +83,12 @@ TOPICS=(
   "pedido_temporario_solicitado"
 )
 
+# Tópicos compactados por chave (cleanup.policy=compact, sem retention.ms destrutivo)
+COMPACT_TOPICS=(
+  # Estado completo da empresa/tenant publicado pelo Identity-Service (EV-06, issue #15)
+  "empresa_atualizada"
+)
+
 DLT_TOPICS=(
   "usuarios.dlt"
   "produtos.dlt"
@@ -152,7 +158,7 @@ if [[ "${SECURITY_PROTOCOL}" == "SASL_SSL" || "${SECURITY_PROTOCOL}" == "SASL_PL
   fi
 fi
 
-# 2. Cria/ajusta os 29 tópicos oficiais (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
+# 2. Cria/ajusta os 29 tópicos oficiais com retenção 7d (CT-E09, RFI-07, RNF-42, RNF-43, RNF-11)
 echo "==> Inicializando ${#TOPICS[@]} tópicos oficiais no Redpanda (partições=${PARTITIONS}, réplicas=${REPLICATION}, min.isr=${MIN_ISR}, retenção=7d, max.bytes=${MAX_MSG_BYTES})..."
 for topic in "${TOPICS[@]}"; do
   echo "--> Tópico: ${topic}"
@@ -164,6 +170,22 @@ for topic in "${TOPICS[@]}"; do
     --topic-config "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || \
   run_rpk topic alter-config "${topic}" \
     --set "retention.ms=604800000" \
+    --set "min.insync.replicas=${MIN_ISR}" \
+    --set "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || true
+done
+
+# 2.1 Cria/ajusta tópicos compactados (cleanup.policy=compact, issue #15)
+echo "==> Inicializando ${#COMPACT_TOPICS[@]} tópico(s) compactado(s) no Redpanda (partições=${PARTITIONS}, réplicas=${REPLICATION}, min.isr=${MIN_ISR}, cleanup.policy=compact)..."
+for topic in "${COMPACT_TOPICS[@]}"; do
+  echo "--> Tópico compactado: ${topic}"
+  run_rpk topic create "${topic}" \
+    --partitions "${PARTITIONS}" \
+    --replicas "${REPLICATION}" \
+    --topic-config "cleanup.policy=compact" \
+    --topic-config "min.insync.replicas=${MIN_ISR}" \
+    --topic-config "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || \
+  run_rpk topic alter-config "${topic}" \
+    --set "cleanup.policy=compact" \
     --set "min.insync.replicas=${MIN_ISR}" \
     --set "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || true
 done

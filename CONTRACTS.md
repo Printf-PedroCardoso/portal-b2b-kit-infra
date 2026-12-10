@@ -4,7 +4,7 @@
 **Política de Compatibilidade:** `BACKWARD` (CT-E07)  
 **Partições por Tópico:** 3 (CT-E09)  
 **Fator de Replicação:** 3 (`min.insync.replicas=2` - RNF-42)  
-**Retenção:** 7 dias (`retention.ms=604800000` - RNF-43); DLTs 14 dias  
+**Retenção:** 7 dias (`retention.ms=604800000` - RNF-43); DLTs 14 dias; `empresa_atualizada` com `cleanup.policy=compact` (issue #15)  
 
 ---
 
@@ -27,7 +27,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 
 ---
 
-## 2. Matriz dos 29 Tópicos Oficiais (CT-E08, CT-E09)
+## 2. Matriz dos 30 Tópicos Oficiais (CT-E08, CT-E09)
 
 ### 2.1 Tópicos de Negócio (1 a 15)
 
@@ -49,7 +49,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 14 | `cotacao_recebida` | `transportadoras-service` | `logistica-service` | `solicitacaoFreteId` |
 | 15 | `frete_selecionado` | `logistica-service` | `pedidos-service`, `transportadoras-service` | `pedidoId` |
 
-### 2.2 Tópicos de Governança e Segurança — Identity-Service (16 a 18, issue #2; 29, issue #10)
+### 2.2 Tópicos de Governança e Segurança — Identity-Service (16 a 18, issue #2; 29, issue #10; 30, issue #15)
 
 | # | Nome do Tópico | Serviço Dono (Produtor) | Serviços Consumidores | Chave de Partição (`aggregateId`) |
 |---|---|---|---|---|
@@ -57,6 +57,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 17 | `usuario_bloqueado` | `usuarios-service` | Serviços de domínio / auditoria | `usuarioId` |
 | 18 | `sessao_comprometida` | `usuarios-service` | Serviços de domínio / auditoria | `usuarioId` |
 | 29 | `usuario_cadastrado` *(EV-05, sem PII: `user_id`, `tenant_id`, `group_id`, `created_by_user_id`, `created_at`)* | `usuarios-service` | Serviços de domínio / auditoria | `user_id` |
+| 30 | `empresa_atualizada` *(EV-06, `cleanup.policy=compact`, estado completo do tenant sem tombstones)* | `usuarios-service` | Serviços de domínio que mantêm cópia local de empresas | `tenant_id` |
 
 > **Observabilidade (W3C Trace Context):** os eventos emitidos pelo `usuarios-service` propagam o cabeçalho Kafka `traceparent` quando `OTEL_EXPORTER_OTLP_ENDPOINT` está ativo.
 

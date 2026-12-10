@@ -64,7 +64,7 @@ CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega F
    • Passo 4.3 — Em `app1` e `app2`:
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app1 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app2 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
-   • Passo 4.4 — Crie/ajuste os 29 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
+   • Passo 4.4 — Crie/ajuste os 30 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
      DLTs 14d e Schema Registry BACKWARD (a partir da `app1` ou `msg`):
        KAFKA_REPLICATION_FACTOR=3 MIN_INSYNC_REPLICAS=2 /opt/portal-b2b/scripts/init_topics.sh
    • Passo 4.5 — Valide o quórum de 3 brokers e ISR=3:

@@ -12,7 +12,7 @@ Este repositório contém toda a **fundação compartilhada de infraestrutura lo
 
 ### O que já está pronto para uso:
 - **Banco de Dados Relacional:** **PostgreSQL 17.6** (`postgres:17.6-alpine` local com `pg-primary` + `pg-replica` em streaming replication; **Amazon RDS PostgreSQL 17** na AWS) com o banco `portal_b2b` inicializado a partir do modelo oficial da Equipe de Banco de Dados ([`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD)) — **13 tabelas no schema `public`**, carga inicial de perfis e as 9 roles `svc_*` com permissões DML (incluindo `ALTER DEFAULT PRIVILEGES`). *(O script legado de 9 schemas isolados é mantido apenas como referência histórica em `database/01-init.legacy.sql`.)*
-- **Barramento de Mensageria:** Cluster **Redpanda v24.1.8 de 3 brokers** (`rp-0`, `rp-1`, `rp-2`, compatível 100% com a API Apache Kafka) na porta `19092`, com **TLS + SASL/SCRAM-SHA-256** no ambiente local e os **29 tópicos oficiais + 9 DLTs (38 tópicos)** pré-configurados (15 de negócio + 4 de governança do Identity-Service + 4 de Logística e Transporte + 4 de Fornecimento e Produtos + 1 de Compra/Demanda/Mercado + 1 de Negociação e Pedidos) e Schema Registry em modo `BACKWARD` na porta `18081`.
+- **Barramento de Mensageria:** Cluster **Redpanda v24.1.8 de 3 brokers** (`rp-0`, `rp-1`, `rp-2`, compatível 100% com a API Apache Kafka) na porta `19092`, com **TLS + SASL/SCRAM-SHA-256** no ambiente local e os **30 tópicos oficiais + 9 DLTs (39 tópicos)** pré-configurados (15 de negócio + 5 de governança/estado do Identity-Service, incluindo `empresa_atualizada` compactado + 4 de Logística e Transporte + 4 de Fornecimento e Produtos + 1 de Compra/Demanda/Mercado + 1 de Negociação e Pedidos) e Schema Registry em modo `BACKWARD` na porta `18081`.
 - **Redis (Denylist de Tokens):** Instância `redis:7.4.6-alpine` na porta `6379` (AOF, `maxmemory 256mb`, política `volatile-lru`) para revogação imediata de tokens no logout do Identity-Service.
 - **Ponto Único de Borda e Health Check Profundo:** **Gateway Nginx** (`nginx:1.30-alpine`, non-root) nas portas `8080` (HTTP → `301` para HTTPS) e `8443` (HTTPS TLS 1.2/1.3) + **`health-aggregator`** (`/health/ready`, `/health/live`, `/version`), roteando `/api/v1/*` (incluindo `/api/v1/auth/`, `/api/v1/tenants`, `/api/v1/users/` e `/.well-known/jwks.json`) e os 7 subcaminhos de front-ends (`/usuarios/`, `/produtos/`, `/fornecimentos/`, `/demanda/`, `/negociacao/`, `/pedidos/`, `/logistica/`), com rate limiting (`100 req/s`, `burst=50` → `429`), limite de payload (`1 MB` → `413`) e injeção de `X-Correlation-Id`.
 - **Painéis Administrativos e Observabilidade Local (escuta restrita a `127.0.0.1`):**
@@ -61,7 +61,7 @@ kit-integracao-infraestrutura/
 ├── scripts/
 │   ├── README.md                           # Catálogo completo dos 16 scripts locais e AWS
 │   ├── gen_certs.sh                        # Gera CA e certificados TLS locais do Redpanda (./certs/redpanda)
-│   ├── init_topics.sh                      # Cria/valida os 29 tópicos oficiais + 9 DLTs + Schema Registry BACKWARD
+│   ├── init_topics.sh                      # Cria/valida os 30 tópicos oficiais + 9 DLTs + Schema Registry BACKWARD
 │   ├── deploy.sh / rolling_update.sh       # Deploy local ativo-ativo e rolling update zero-downtime
 │   ├── infra-check.sh                      # Validação estática e dinâmica da infraestrutura
 │   └── aws-*.sh                            # Operação AWS (ops, sync-env, deploy-service, init/migrate-rds, redpanda-cluster, observability, rto-exercise, bootstrap-tfstate)
@@ -76,7 +76,7 @@ kit-integracao-infraestrutura/
 ├── docker-compose.admin.aws.yml            # PgAdmin, Kafka UI e Uptime Kuma na EC2 app1 via SSM (127.0.0.1)
 ├── checklist_producao.txt                  # Roteiro de virada para HA/produção e checklist final da Infra
 ├── Makefile                                # Atalhos locais e AWS (`make help`)
-├── CONTRACTS.md                            # Fonte única da verdade: catálogo dos 29 eventos + 9 DLTs
+├── CONTRACTS.md                            # Fonte única da verdade: catálogo dos 30 eventos + 9 DLTs
 ├── ORIENTACOES-ARQUITETURA-GRUPOS.md       # Guia unificado de diretrizes arquiteturais para os 9 grupos
 └── README.md                               # Este manual de início rápido
 ```
@@ -96,7 +96,7 @@ make env
 ```
 
 ### Passo 2: Inicializar a Infraestrutura Base Compartilhada
-Recomendamos usar o `Makefile`, que gera automaticamente os certificados TLS do Redpanda (`scripts/gen_certs.sh`), sobe todos os componentes de base e cria os **29 tópicos + 9 DLTs**:
+Recomendamos usar o `Makefile`, que gera automaticamente os certificados TLS do Redpanda (`scripts/gen_certs.sh`), sobe todos os componentes de base e cria os **30 tópicos + 9 DLTs**:
 ```bash
 make infra-up
 ```
@@ -106,7 +106,7 @@ make infra-up
 bash ./scripts/gen_certs.sh
 # 2. Sobe a infraestrutura base (PG 17 primário+réplica, Redpanda 3x, Redis, Gateway, Health Aggregator, UIs e Front-ends)
 docker compose up -d pg-primary pg-replica rp-0 rp-1 rp-2 redis health-aggregator gateway pgadmin kafka-ui uptime-kuma frontends
-# 3. Cria os 29 tópicos oficiais, 9 DLTs e configura o Schema Registry em BACKWARD
+# 3. Cria os 30 tópicos oficiais, 9 DLTs e configura o Schema Registry em BACKWARD
 bash ./scripts/init_topics.sh
 ```
 
@@ -203,7 +203,7 @@ make rolling-update VERSION=1.0.1
 
 ### Diretrizes Gerais e Contratos
 - [**`ORIENTACOES-ARQUITETURA-GRUPOS.md`**](ORIENTACOES-ARQUITETURA-GRUPOS.md) — manual unificado de arquitetura, banco, eventos, RBAC, LGPD e SLAs.
-- [**`CONTRACTS.md`**](CONTRACTS.md) — fonte única da verdade dos **29 tópicos oficiais + 9 DLTs** e envelope JSON.
+- [**`CONTRACTS.md`**](CONTRACTS.md) — fonte única da verdade dos **30 tópicos oficiais + 9 DLTs** e envelope JSON.
 - [**`docs/03-REQUISITOS-PORTAL-B2B-v1.0.md`**](docs/03-REQUISITOS-PORTAL-B2B-v1.0.md) — especificação oficial de requisitos (v1.1).
 - [**`docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md`**](docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md) — demarcação formal de responsabilidade dos 122 requisitos e 14 CAs.
 - [**`docs/grupos_trabalho.md`**](docs/grupos_trabalho.md) — integrantes e repositórios oficiais dos 9 grupos.

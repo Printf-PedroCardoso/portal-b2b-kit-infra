@@ -60,11 +60,22 @@ RP_JSON=$(aws secretsmanager get-secret-value \
   --secret-id "${PROJECT_NAME}/${ENVIRONMENT}/redpanda" \
   --query SecretString --output text 2>/dev/null || echo '{}')
 
+USUARIOS_EMAIL_JSON=$(aws secretsmanager get-secret-value \
+  --region "${AWS_REGION}" \
+  --secret-id "${PROJECT_NAME}/${ENVIRONMENT}/usuarios-email" \
+  --query SecretString --output text 2>/dev/null || echo '{}')
+
 ENV_FILE="${APP_DIR}/.env"
 USUARIOS_ENV_FILE="${APP_DIR}/.env.usuarios"
 ADMIN_ENV_FILE="${APP_DIR}/.env.admin"
 TAGS_FILE="${APP_DIR}/.env.tags"
 mkdir -p "${APP_DIR}/certs/redpanda"
+
+# Preserva COMPOSE_PROFILES (ex.: redpanda-cluster na topologia 2+1) se ja estiver definido no .env da instancia
+EXISTING_COMPOSE_PROFILES=""
+if [[ -f "${ENV_FILE}" ]]; then
+  EXISTING_COMPOSE_PROFILES=$(grep -E '^COMPOSE_PROFILES=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
+fi
 
 # Em producao/hml, health check estrito ativo por padrao; em integracao pode ser sobrescrito
 HEALTH_STRICT_DEFAULT="true"
@@ -156,6 +167,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES=$(echo "${JWT_JSON}" | jq -r '.access_token_expire_m
 FRONTEND_AUTH_MODE=identity
 FRONTEND_SESSION_SECRET=${FRONTEND_SESSION_SECRET_VALUE}
 LOGISTICA_BASE_URL=http://logistica-service:8108
+TRANSPORTADORAS_BASE_URL=http://transportadoras-service:8109
 DEMANDA_BASE_URL=http://demanda-service:8104
 
 DB_PASS_SVC_USUARIOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_usuarios')
@@ -168,6 +180,10 @@ DB_PASS_SVC_PEDIDOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_pedidos')
 DB_PASS_SVC_LOGISTICA=$(echo "${DB_JSON}" | jq -r '.roles.svc_logistica')
 DB_PASS_SVC_TRANSPORTADORAS=$(echo "${DB_JSON}" | jq -r '.roles.svc_transportadoras')
 EOF
+
+if [[ -n "${EXISTING_COMPOSE_PROFILES}" ]]; then
+  printf 'COMPOSE_PROFILES=%s\n' "${EXISTING_COMPOSE_PROFILES}" >> "${ENV_FILE}"
+fi
 
 # .env.admin segregado para scripts administrativos e docker-compose.admin.aws.yml (RFI-09.1)
 # Prioriza .username/.password pois a Lambda de rotacao automatica RDS (RNF-25) atualiza .password.
@@ -184,15 +200,26 @@ KAFKA_UI_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
 KAFKA_TRUSTSTORE_PASSWORD=$(echo "${RP_JSON}" | jq -r '.super_password // ""')
 EOF
 
-# .env.usuarios exclusivo do usuarios-service (Identity-Service - RS256/JWKS, issue #10)
-# Isola JWT_RSA_PRIVATE_KEY_PEM (multilinha com quebras de linha reais) fora do .env compartilhado.
+# .env.usuarios exclusivo do usuarios-service (Identity-Service - RS256/JWKS, issue #10; email/eventos, issue #15)
+# Isola JWT_RSA_PRIVATE_KEY_PEM (multilinha com quebras de linha reais) e RESEND_API_KEY fora do .env compartilhado.
+PASSWORD_RESET_ENABLED_VALUE=$(echo "${USUARIOS_EMAIL_JSON}" | jq -r '.password_reset_enabled // "false"')
+PASSWORD_RESET_EMAIL_FROM_VALUE=$(echo "${USUARIOS_EMAIL_JSON}" | jq -r '.password_reset_email_from // "Portal B2B <nao-responda@matheus-alves.dev>"')
+RESEND_API_KEY_VALUE=$(echo "${USUARIOS_EMAIL_JSON}" | jq -r '.resend_api_key // ""')
+EMPRESA_EVENT_ENABLED_VALUE=$(echo "${USUARIOS_EMAIL_JSON}" | jq -r '.empresa_event_enabled // "false"')
+
 {
-  printf '# Credenciais exclusivas do usuarios-service (Identity-Service RS256 — issue #10)\n'
+  printf '# Credenciais exclusivas do usuarios-service (Identity-Service RS256 — issue #10; e-mail/eventos — issue #15)\n'
   printf 'JWT_KEY_ID=%s\n' "${JWT_KEY_ID_VALUE}"
   if [[ -n "${JWT_RSA_PRIVATE_KEY_PEM_VALUE}" ]]; then
     printf 'JWT_RSA_PRIVATE_KEY_PEM="%s"\n' "${JWT_RSA_PRIVATE_KEY_PEM_VALUE}"
   else
     echo "AVISO: rsa_private_key_pem ausente em ${PROJECT_NAME}/${ENVIRONMENT}/auth-jwt; execute terraform apply antes de subir o usuarios-service." >&2
+  fi
+  printf 'EMPRESA_EVENT_ENABLED=%s\n' "${EMPRESA_EVENT_ENABLED_VALUE}"
+  printf 'PASSWORD_RESET_ENABLED=%s\n' "${PASSWORD_RESET_ENABLED_VALUE}"
+  printf 'PASSWORD_RESET_EMAIL_FROM="%s"\n' "${PASSWORD_RESET_EMAIL_FROM_VALUE}"
+  if [[ -n "${RESEND_API_KEY_VALUE}" ]]; then
+    printf 'RESEND_API_KEY=%s\n' "${RESEND_API_KEY_VALUE}"
   fi
 } > "${USUARIOS_ENV_FILE}"
 

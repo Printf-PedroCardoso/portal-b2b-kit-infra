@@ -102,34 +102,37 @@ test_borda() {
   for item in "${routes[@]}"; do
     local path="${item%%:*}"
     local expected="${item##*:}"
-    local resp svc corr
+    local resp svc corr corr_count
     resp=$(curl -ksSI --max-time 6 "https://${alb}${path}" 2>/dev/null || true)
-    svc=$(printf '%s\n' "${resp}" | awk 'tolower($1)=="x-service-name:"{gsub(/\r/,"",$2); print $2}')
-    corr=$(printf '%s\n' "${resp}" | awk 'tolower($1)=="x-correlation-id:"{gsub(/\r/,"",$2); print $2}')
-    if [[ "${svc}" == "${expected}" && -n "${corr}" ]]; then
+    svc=$(printf '%s\n' "${resp}" | awk 'tolower($1)=="x-service-name:"{gsub(/\r/,"",$2); print $2; exit}')
+    corr=$(printf '%s\n' "${resp}" | awk 'tolower($1)=="x-correlation-id:"{gsub(/\r/,"",$2); print $2; exit}')
+    corr_count=$(printf '%s\n' "${resp}" | awk 'tolower($1)=="x-correlation-id:"{c++} END{print c+0}')
+    if [[ "${svc}" == "${expected}" && -n "${corr}" && "${corr_count}" == "1" ]]; then
       api_ok=$((api_ok + 1))
     else
-      log_fail "Rota ${path}: esperado X-Service-Name=${expected}, obtido '${svc:-vazio}' (corr='${corr:-vazio}')"
+      log_fail "Rota ${path}: esperado X-Service-Name=${expected} e 1x X-Correlation-Id, obtido '${svc:-vazio}' (corr='${corr:-vazio}', count=${corr_count})"
     fi
   done
   if (( api_ok == 9 )); then
-    log_pass "Todos os 9 prefixos /api/v1/* roteando com X-Service-Name e X-Correlation-Id corretos"
+    log_pass "Todos os 9 prefixos /api/v1/* roteando com X-Service-Name e X-Correlation-Id unico corretos"
   fi
 
-  # 5. 7 subcaminhos de front-end + /
+  # 5. 7 subcaminhos de front-end + / (aceita 200 direto ou 302 para /login quando AUTH_MODE=identity estiver ativo)
   local fronts=("/" "/usuarios/" "/produtos/" "/fornecimentos/" "/demanda/" "/negociacao/" "/pedidos/" "/logistica/")
   local front_ok=0
   for fp in "${fronts[@]}"; do
-    local fc
-    fc=$(curl -ksS --max-time 6 -o /dev/null -w "%{http_code}" "https://${alb}${fp}" || echo "000")
-    if [[ "${fc}" == "200" ]]; then
+    local fhdrs fc floc
+    fhdrs=$(curl -ksS -D - -o /dev/null --max-time 6 "https://${alb}${fp}" 2>/dev/null || true)
+    fc=$(printf '%s\n' "${fhdrs}" | awk 'NR==1{print $2}')
+    floc=$(printf '%s\n' "${fhdrs}" | awk 'tolower($1)=="location:"{gsub(/\r/,"",$2); print $2; exit}')
+    if [[ "${fc}" == "200" || ( "${fc}" == "302" && "${floc}" == /login* ) ]]; then
       front_ok=$((front_ok + 1))
     else
-      log_fail "Front-end ${fp}: HTTP ${fc}"
+      log_fail "Front-end ${fp}: HTTP ${fc:-000} (Location=${floc:-vazio})"
     fi
   done
   if (( front_ok == ${#fronts[@]} )); then
-    log_pass "Portal / e todos os 7 subcaminhos de front-end retornando HTTP 200"
+    log_pass "Portal / e todos os 7 subcaminhos de front-end roteando corretamente (HTTP 200 ou 302 -> /login)"
   fi
 }
 

@@ -12,7 +12,8 @@ Este guia explica como publicar o frontend do Portal B2B ([`HugoParzival007/port
   - `/api/v1/*` e `/.well-known/jwks.json` → encaminhados aos 9 microsserviços de backend
   - `/health`, `/health/live`, `/health/ready` e `/version` → respondidos pelo Gateway / `health-aggregator`
   - `/`, os 7 subcaminhos oficiais (`/usuarios/`, `/produtos/`, `/fornecimentos/`, `/demanda/`, `/negociacao/`, `/pedidos/`, `/logistica/`, com redirect `301` automático sem barra final) e todas as demais rotas SPA (`/dashboard`, `/mercado/...`, `/fretes/...`) → encaminhados ao container `frontends:80`
-- **Integração com APIs sem CORS:** como o frontend e as APIs ficam no **mesmo domínio do ALB**, todas as chamadas aos microsserviços devem usar **caminhos relativos** (ex.: `fetch('/api/v1/produtos')`, `fetch('/api/v1/fornecimentos')`, `fetch('/api/v1/auth/login')`) — nunca `localhost` fixo.
+- **Endereço oficial HTTPS (AWS `integracao`):** `https://portal-b2b.printf-pedro.com.br` (certificado ACM válido).
+- **Integração com APIs sem CORS e proxies internos:** como o frontend e as APIs ficam no **mesmo domínio**, chamadas do navegador devem usar **caminhos relativos** (ex.: `fetch('/api/v1/produtos')`, `fetch('/api/v1/auth/login')`). Quando o servidor interno do container `frontends` precisar chamar APIs server-side dentro da AWS sem passar pelo ALB, utilize o gateway interno (`http://gateway:8080/api/v1/...`) ou as variáveis já injetadas no container (`IDENTITY_BASE_URL=http://usuarios-service:8101`, `LOGISTICA_BASE_URL=http://logistica-service:8108`, `TRANSPORTADORAS_BASE_URL=http://transportadoras-service:8109` e `DEMANDA_BASE_URL=http://demanda-service:8104`).
 
 ---
 
@@ -84,4 +85,4 @@ Acesse `http://localhost:8080/dashboard` e verifique se a navegação e o F5 (re
 
 1. Solicite à Equipe de Infraestrutura os Secrets `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY` e cadastre-os em **Settings → Secrets and variables → Actions** no repositório `portal-b2b-UI-UX`.
 2. Faça `git push` na branch `main` (ou execute manualmente em **Actions → Deploy Microsservico (AWS) → Run workflow**).
-3. Acompanhe o status e os logs do container direto na aba **Actions**. Assim que ficar verde, o portal já estará no ar no endereço raiz do ALB (`https://<ALB_DNS>/`).
+3. Acompanhe o status e os logs do container direto na aba **Actions**. Assim que ficar verde, o portal já estará no ar em `https://portal-b2b.printf-pedro.com.br/`.

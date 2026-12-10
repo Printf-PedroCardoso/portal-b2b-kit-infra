@@ -28,7 +28,7 @@ Antes de ativar o deploy, garanta que o seu repositório atende aos 4 pontos aba
    - **Banco de Dados (PostgreSQL 17 — `zzMaverick/BDSD`):** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SCHEMA`, `DATABASE_URL` (com `sslmode=require`), `PGSSLMODE=require`, `DB_SSLMODE=require`, `DB_POOL_MIN=1`, `DB_POOL_MAX=5`
    - **Mensageria (Redpanda):** `KAFKA_BOOTSTRAP_SERVERS` (e alias `KAFKA_BOOTSTRAP`), `SCHEMA_REGISTRY_URL`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME` / `KAFKA_SASL_PASSWORD` (usuário dedicado `svc_<servico>` quando provisionado, com fallback para superuser), `KAFKA_SSL_CAFILE` (CA PEM montada em `/etc/portal-certs/ca.crt`)
    - **Redis:** `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`
-   - **Autenticação (RS256/JWKS + fallback HS256):** `IDENTITY_BASE_URL`, `JWKS_URL`, `JWT_JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`
+   - **Autenticação (RS256/JWKS + fallback HS256):** `IDENTITY_BASE_URL`, `JWKS_URL`, `JWT_JWKS_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `ACCESS_TOKEN_EXPIRE_MINUTES` *(nos serviços ainda em transição, também `JWT_SECRET_KEY` e `JWT_ALGORITHM`; `usuarios-service` e `demanda-service` operam estritamente em RS256/JWKS, sem `JWT_SECRET_KEY`)*
    - **Observabilidade (OTel/X-Ray):** `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://adot-collector:4318`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` (ver [`docs/GUIA-OBSERVABILIDADE-GRUPOS.md`](GUIA-OBSERVABILIDADE-GRUPOS.md))
    - **Serviço:** `SERVICE_NAME`, `PORT`, `ENVIRONMENT`, `APP_VERSION`, `NODE_NAME`
 

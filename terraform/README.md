@@ -19,7 +19,7 @@ terraform/
 │   ├── compute_msg/               # 1x EC2 t3.large Redpanda rp-2 + Redis compartilhado (INF-05)
 │   ├── rds/                       # Amazon RDS PostgreSQL 17 (parameter group postgres17, rds.force_ssl=1 — INF-06, RNF-38)
 │   ├── alb/                       # ALB público, health check /health/ready, TLS ACM, Route 53 opcional e AWS WAFv2 (INF-03, RNF-16, RNF-22)
-│   ├── secrets/                   # 4 segredos no AWS Secrets Manager (database, auth-jwt, redpanda, redis) + rotação RDS opcional (RES-13, RNF-19, RNF-25)
+│   ├── secrets/                   # 5 segredos no AWS Secrets Manager (database, auth-jwt, redpanda, redis, usuarios-email) + rotação RDS opcional (RES-13, RNF-19, RNF-25)
 │   ├── observability/             # KMS + 2 CloudWatch Log Groups 30d, SNS, 3 Alarms e Dashboard 12 widgets (RNF-29..36)
 │   ├── ecr/                       # 18 repositórios ECR com scan_on_push, IMMUTABLE e lifecycle 30 imagens (INF-09)
 │   ├── budgets/                   # Alerta de orçamento US$ 500/mês (80% real e 100% projetado — INF-10, RES-03)

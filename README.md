@@ -52,8 +52,10 @@ kit-integracao-infraestrutura/
 ├── gateway/
 │   ├── Dockerfile                          # Imagem multi-stage não-root (nginx:1.30-alpine) com cert autoassinado
 │   ├── nginx.conf                          # Gateway local (HTTP 8080 -> 301 HTTPS 8443, rate limit, TLS)
-│   ├── nginx.aws.conf                      # Gateway nas EC2 AWS (HTTP 8080 atrás do ALB)
+│   ├── nginx.aws.conf                      # Gateway nas EC2 AWS (HTTP 8080 atrás do ALB, X-Forwarded-For seguro)
 │   ├── common_routes.conf                  # Regras de roteamento local para APIs (8101–8109) e 7 front-ends
+│   ├── security_headers.conf               # Cabeçalhos básicos de segurança HTTP (nosniff, SAMEORIGIN, Referrer-Policy)
+│   ├── cors_identity_*.conf                # Preflight 204 e cabeçalhos CORS restritos às rotas do Identity-Service
 │   ├── upstreams/                          # default.conf (app1+app2) e app3.conf.example (escala horizontal)
 │   └── healthcheck/                        # Serviço health-aggregator (:8089) para /health/ready profundo
 ├── frontends/                              # Nginx + apps dos 7 domínios (logistica completo + 6 páginas base)

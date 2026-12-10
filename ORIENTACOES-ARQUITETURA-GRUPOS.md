@@ -2,7 +2,7 @@
 **Documento Unificado de Orientações Técnicas para Todas as Equipes**  
 **Emissor:** Equipe de Infraestrutura e DevOps  
 **Data:** Dezembro de 2026  
-**Versão:** 2.0 — Atualizado para PostgreSQL 17 (`BDSD`), 29 Tópicos Redpanda e Deploy AWS
+**Versão:** 2.1 — Atualizado para PostgreSQL 17 (`BDSD`), 30 Tópicos Redpanda e Deploy AWS
 
 ---
 
@@ -59,7 +59,7 @@ flowchart TB
   end
 
   subgraph Mensageria["Barramento Orientado a Eventos (Cluster Redpanda v24.1.8)"]
-    KafkaCluster["3 Brokers Redpanda (rp-0, rp-1, rp-2)\n- Fator de Replicação: 3 | min.insync.replicas = 2\n- TLS + SASL/SCRAM-SHA-256 | Schema Registry BACKWARD (:18081)\n- 29 Tópicos Oficiais + 9 DLTs (ver CONTRACTS.md)"]
+    KafkaCluster["3 Brokers Redpanda (rp-0, rp-1, rp-2)\n- Fator de Replicação: 3 | min.insync.replicas = 2\n- TLS + SASL/SCRAM-SHA-256 | Schema Registry BACKWARD (:18081)\n- 30 Tópicos Oficiais + 9 DLTs (ver CONTRACTS.md)"]
   end
 
   subgraph Persistencia["Camada de Dados (PostgreSQL 17 — Modelo BDSD)"]
@@ -186,12 +186,12 @@ O barramento oficial é o **Cluster Redpanda v24.1.8** (3 brokers, fator de repl
 > [!IMPORTANT]
 > **Fonte única da verdade:** o catálogo detalhado de produtores, consumidores e chaves dos **30 tópicos oficiais + 9 DLTs** está em [**`CONTRACTS.md`**](CONTRACTS.md).
 
-### 6.1 Resumo dos 29 Tópicos Oficiais + 9 DLTs
+### 6.1 Resumo dos 30 Tópicos Oficiais + 9 DLTs
 
 | Grupo de Tópicos | Quantidade | Tópicos |
 |---|:---:|---|
 | **Negócio (CT-E09)** | 15 | `empresa_cadastrada`, `produto_cadastrado`, `fornecimento_criado`, `estoque_atualizado`, `demanda_criada`, `demanda_recorrente_gerada`, `modo_negociacao_definido`, `leilao_iniciado`, `lance_realizado`, `negociacao_fechada`, `pedido_criado`, `pedido_atualizado`, `solicitacao_frete_criada`, `cotacao_recebida`, `frete_selecionado` |
-| **Governança / Identity (issues #2 e #10)** | 4 | `tenant_bloqueado`, `usuario_bloqueado`, `sessao_comprometida`, `usuario_cadastrado` |
+| **Governança / Estado — Identity (issues #2, #10 e #15)** | 5 | `tenant_bloqueado`, `usuario_bloqueado`, `sessao_comprometida`, `usuario_cadastrado`, `empresa_atualizada` *(compactado)* |
 | **Logística e Transporte (issue #5)** | 4 | `rastreio_atualizado`, `entrega_concluida`, `frete_indisponivel`, `relogio_ajustado` |
 | **Fornecimento e Produtos (issue #8)** | 4 | `produto_atualizado`, `produto_excluido`, `fornecimento_atualizado`, `reserva_estoque_recusada` |
 | **Compra, Demanda e Mercado (issue #9)** | 1 | `demanda_cancelada` |

@@ -203,9 +203,14 @@ services:
       AUTH_MODE: ${FRONTEND_AUTH_MODE:-identity}
       SESSION_SECRET: ${FRONTEND_SESSION_SECRET:-${JWT_SECRET_KEY}}
       IDENTITY_BASE_URL: ${IDENTITY_BASE_URL:-http://usuarios-service:8101}
+      PRODUTOS_BASE_URL: ${PRODUTOS_BASE_URL:-http://produtos-service:8102}
+      FORNECIMENTOS_BASE_URL: ${FORNECIMENTOS_BASE_URL:-http://fornecimentos-service:8103}
+      DEMANDA_BASE_URL: ${DEMANDA_BASE_URL:-http://demanda-service:8104}
+      MERCADO_BASE_URL: ${MERCADO_BASE_URL:-http://mercado-service:8105}
+      NEGOCIACAO_BASE_URL: ${NEGOCIACAO_BASE_URL:-http://negociacao-service:8106}
+      PEDIDOS_BASE_URL: ${PEDIDOS_BASE_URL:-http://pedidos-service:8107}
       LOGISTICA_BASE_URL: ${LOGISTICA_BASE_URL:-http://logistica-service:8108}
       TRANSPORTADORAS_BASE_URL: ${TRANSPORTADORAS_BASE_URL:-http://transportadoras-service:8109}
-      DEMANDA_BASE_URL: ${DEMANDA_BASE_URL:-http://demanda-service:8104}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null 2>&1 || exit 1"]
       interval: 15s

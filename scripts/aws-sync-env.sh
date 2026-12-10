@@ -166,9 +166,14 @@ ACCESS_TOKEN_EXPIRE_MINUTES=$(echo "${JWT_JSON}" | jq -r '.access_token_expire_m
 
 FRONTEND_AUTH_MODE=identity
 FRONTEND_SESSION_SECRET=${FRONTEND_SESSION_SECRET_VALUE}
+PRODUTOS_BASE_URL=http://produtos-service:8102
+FORNECIMENTOS_BASE_URL=http://fornecimentos-service:8103
+DEMANDA_BASE_URL=http://demanda-service:8104
+MERCADO_BASE_URL=http://mercado-service:8105
+NEGOCIACAO_BASE_URL=http://negociacao-service:8106
+PEDIDOS_BASE_URL=http://pedidos-service:8107
 LOGISTICA_BASE_URL=http://logistica-service:8108
 TRANSPORTADORAS_BASE_URL=http://transportadoras-service:8109
-DEMANDA_BASE_URL=http://demanda-service:8104
 
 DB_PASS_SVC_USUARIOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_usuarios')
 DB_PASS_SVC_PRODUTOS=$(echo "${DB_JSON}" | jq -r '.roles.svc_produtos')

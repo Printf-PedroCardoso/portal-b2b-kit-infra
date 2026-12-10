@@ -23,6 +23,7 @@ COPY --from=certgen --chown=nginx:nginx /certs/selfsigned.crt /etc/nginx/certs/s
 COPY --from=certgen --chown=nginx:nginx /certs/selfsigned.key /etc/nginx/certs/selfsigned.key
 COPY --chown=nginx:nginx nginx.conf /etc/nginx/nginx.conf
 COPY --chown=nginx:nginx common_routes.conf /etc/nginx/common_routes.conf
+COPY --chown=nginx:nginx security_headers.conf /etc/nginx/security_headers.conf
 COPY --chown=nginx:nginx upstreams/default.conf /etc/nginx/upstreams/default.conf
 
 USER nginx

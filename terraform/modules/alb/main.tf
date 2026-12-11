@@ -61,6 +61,7 @@ resource "aws_lb_listener" "http" {
     type = "redirect"
 
     redirect {
+      host        = var.enforce_host_header ? var.domain_name : "#{host}"
       port        = "443"
       protocol    = "HTTPS"
       status_code = "HTTP_301"
@@ -113,6 +114,8 @@ locals {
 }
 
 # Listener HTTPS Porta 443 com Certificado ACM e Encaminhamento para o Target Group
+# Quando enforce_host_header = true, recusa acesso direto pelo DNS cru do ALB (403)
+# e encaminha apenas requisicoes cujo Host corresponda a var.domain_name.
 resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
   port              = 443
@@ -121,8 +124,36 @@ resource "aws_lb_listener" "https" {
   certificate_arn   = local.effective_cert_arn
 
   default_action {
+    type             = var.enforce_host_header ? "fixed-response" : "forward"
+    target_group_arn = var.enforce_host_header ? null : aws_lb_target_group.app.arn
+
+    dynamic "fixed_response" {
+      for_each = var.enforce_host_header ? [1] : []
+      content {
+        content_type = "application/json"
+        message_body = "{\"error\":\"Forbidden\",\"message\":\"Use o dominio oficial\"}"
+        status_code  = "403"
+      }
+    }
+  }
+
+  tags = var.tags
+}
+
+resource "aws_lb_listener_rule" "allow_domain" {
+  count        = var.enforce_host_header ? 1 : 0
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 10
+
+  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.app.arn
+  }
+
+  condition {
+    host_header {
+      values = [var.domain_name]
+    }
   }
 
   tags = var.tags

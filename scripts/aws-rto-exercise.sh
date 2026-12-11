@@ -421,21 +421,28 @@ if [[ "${MODE}" == "dry-run" ]]; then
   P5_EVID="Dry-run: checagem HTTP/HTTPS no ALB pulada"
 else
   ALB_DNS=$(cd "${TF_DIR}" && terraform output -raw alb_dns_name)
+  EDGE_HOST="${ALB_DNS}"
+  if [[ -f "${TF_DIR}/terraform.tfvars" ]]; then
+    TF_DOMAIN=$(awk -F= '/^[[:space:]]*domain_name[[:space:]]*=/{gsub(/["[:space:]]/,"",$2); print $2; exit}' "${TF_DIR}/terraform.tfvars")
+    if [[ -n "${TF_DOMAIN}" && "${TF_DOMAIN}" != *.local ]]; then
+      EDGE_HOST="${TF_DOMAIN}"
+    fi
+  fi
   HTTP_CODE="000"
   for i in $(seq 1 60); do
-    HTTP_CODE=$(curl -k -s -o /dev/null -w '%{http_code}' --max-time 5 "https://${ALB_DNS}/health/ready" || echo "000")
+    HTTP_CODE=$(curl -k -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: ${EDGE_HOST}" "https://${ALB_DNS}/health/ready" || echo "000")
     if [[ "${HTTP_CODE}" == "200" ]]; then
       break
     fi
-    echo "    [Tentativa ${i}/60] https://${ALB_DNS}/health/ready -> HTTP ${HTTP_CODE}"
+    echo "    [Tentativa ${i}/60] https://${EDGE_HOST}/health/ready (via ${ALB_DNS}) -> HTTP ${HTTP_CODE}"
     sleep 10
   done
   if [[ "${HTTP_CODE}" != "200" ]]; then
-    echo "ERRO: ALB https://${ALB_DNS}/health/ready não retornou 200 (último código: ${HTTP_CODE})." >&2
+    echo "ERRO: ALB https://${EDGE_HOST}/health/ready não retornou 200 (último código: ${HTTP_CODE})." >&2
     exit 1
   fi
   P5_STATUS="OK"
-  P5_EVID="GET https://${ALB_DNS}/health/ready retornou HTTP 200"
+  P5_EVID="GET https://${EDGE_HOST}/health/ready retornou HTTP 200"
 fi
 P_END_UTC="$(now_utc)"; P_END_EP="$(now_epoch)"
 record_phase "T5 — Borda ALB (/health/ready)" "${P_START_UTC}" "${P_END_UTC}" "${P_START_EP}" "${P_END_EP}" "${P5_STATUS}" "${P5_EVID}"

@@ -30,6 +30,9 @@ DB_PORT = int(os.getenv("DB_PORT", "5432"))
 KAFKA_BROKERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "rp-0:9092,rp-1:9092,rp-2:9092")
 HEALTH_MODE = os.getenv("HEALTH_MODE", "single")  # "single" (AWS EC2) ou "active-active" (PoC local)
 HEALTH_STRICT_MODE = os.getenv("HEALTH_STRICT_MODE", "true").lower() == "true"
+# Por seguranca, /health/ready publico nao expoe RDS/IPs privados/portas internas nem aceita ?full=true
+HEALTH_EXPOSE_DETAILS = os.getenv("HEALTH_EXPOSE_DETAILS", "false").lower() == "true"
+HEALTH_ALLOW_FULL_QUERY = os.getenv("HEALTH_ALLOW_FULL_QUERY", "false").lower() == "true"
 
 DEFAULT_SERVICES_SINGLE = (
     "usuarios-service:8101,"
@@ -179,7 +182,11 @@ def check_services_active_active(spec: str, instance_filter: str = "") -> Tuple[
     return all_ok, details
 
 
-def run_readiness(instance_filter: str = "", force_full: bool = False) -> Tuple[int, Dict[str, Any]]:
+def run_readiness(
+    instance_filter: str = "",
+    force_full: bool = False,
+    include_details: bool = False,
+) -> Tuple[int, Dict[str, Any]]:
     started = time.perf_counter()
     check_svcs = HEALTH_STRICT_MODE or force_full or bool(instance_filter)
 
@@ -198,7 +205,7 @@ def run_readiness(instance_filter: str = "", force_full: bool = False) -> Tuple[
         if f_svcs is not None:
             svcs_ok, svcs_res = f_svcs.result()
         else:
-            svcs_ok, svcs_res = True, {"skipped": "HEALTH_STRICT_MODE=false (use ?full=true para inspecionar serviços)"}
+            svcs_ok, svcs_res = True, {"skipped": "HEALTH_STRICT_MODE=false"}
 
     db_ok = db_res["status"] == "UP"
     kafka_ok = kafka_res["status"] == "UP"
@@ -208,6 +215,18 @@ def run_readiness(instance_filter: str = "", force_full: bool = False) -> Tuple[
     else:
         # Modo de transição opcional em integracao: valida RDS + Redpanda sem spam nos serviços
         ready = db_ok and kafka_ok
+
+    if not include_details:
+        # Payload público sanitizado: sem hostnames RDS, IPs privados da VPC ou portas internas
+        payload: Dict[str, Any] = {
+            "status": "READY" if ready else "NOT_READY",
+            "checks": {
+                "database": "UP" if db_ok else "DOWN",
+                "redpanda": "UP" if kafka_ok else "DOWN",
+                "services": ("UP" if svcs_ok else "DOWN") if check_svcs else "SKIPPED",
+            },
+        }
+        return (200 if ready else 503), payload
 
     payload = {
         "status": "READY" if ready else "NOT_READY",
@@ -238,17 +257,19 @@ class HealthHandler(BaseHTTPRequestHandler):
         parts = self.path.split("?", 1)
         path = parts[0]
         query = parts[1] if len(parts) > 1 else ""
-        force_full = "full=true" in query
+        internal_details = self.headers.get("X-Health-Details") == "1"
+        include_details = HEALTH_EXPOSE_DETAILS or internal_details
+        force_full = ("full=true" in query) and (HEALTH_ALLOW_FULL_QUERY or internal_details)
         if path in ("/health", "/health/live"):
             self._send_json(200, {"status": "UP", "node": NODE_NAME})
         elif path == "/version":
             self._send_json(200, {"service": "portal-b2b-gateway", "version": APP_VERSION, "node": NODE_NAME})
         elif path == "/health/ready":
-            code, payload = run_readiness(force_full=force_full)
+            code, payload = run_readiness(force_full=force_full, include_details=include_details)
             self._send_json(code, payload)
         elif path.startswith("/health/ready/"):
             inst = path.rsplit("/", 1)[-1].strip()
-            code, payload = run_readiness(instance_filter=inst, force_full=True)
+            code, payload = run_readiness(instance_filter=inst, force_full=True, include_details=include_details)
             self._send_json(code, payload)
         else:
             self._send_json(404, {"status": "NOT_FOUND", "path": path})

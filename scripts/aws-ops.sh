@@ -814,6 +814,17 @@ PY
     echo ""
     echo "5. Borda HTTPS, Redirect 301, Health Profundo e Balanceamento"
 
+    local edge_host="${PUBLIC_DOMAIN:-}"
+    if [[ -z "${edge_host}" ]]; then
+      local tfvars_file="${REPO_ROOT}/terraform/envs/${ENVIRONMENT}/terraform.tfvars"
+      if [[ -f "${tfvars_file}" ]]; then
+        edge_host=$(awk -F= '/^[[:space:]]*domain_name[[:space:]]*=/{gsub(/["[:space:]]/,"",$2); print $2; exit}' "${tfvars_file}")
+      fi
+    fi
+    if [[ -z "${edge_host}" || "${edge_host}" == *.local ]]; then
+      edge_host="${alb_dns}"
+    fi
+
     local http_headers http_code http_loc
     http_headers=$(curl -sSI --max-time 8 "http://${alb_dns}/" 2>/dev/null || true)
     http_code=$(printf '%s\n' "${http_headers}" | awk 'NR==1{print $2}')
@@ -825,23 +836,28 @@ PY
     fi
 
     local ready_code
-    ready_code=$(curl -ksS --max-time 10 -o /dev/null -w "%{http_code}" "https://${alb_dns}/health/ready" 2>/dev/null || echo "000")
+    ready_code=$(curl -ksS --max-time 10 -o /dev/null -w "%{http_code}" "https://${edge_host}/health/ready" 2>/dev/null || echo "000")
     if [[ "${ready_code}" == "200" ]]; then
-      log_pass "HTTPS /health/ready retornou HTTP 200"
+      log_pass "HTTPS /health/ready (${edge_host}) retornou HTTP 200"
     else
-      log_fail "HTTPS /health/ready retornou HTTP ${ready_code}"
+      log_fail "HTTPS /health/ready (${edge_host}) retornou HTTP ${ready_code}"
     fi
 
-    # Health profundo (?full=true)
+    # Health profundo (?full=true) coletado internamente via SSM (nao exposto na borda publica)
     local full_json
-    full_json=$(curl -ksS --max-time 15 "https://${alb_dns}/health/ready?full=true" 2>/dev/null || echo '{}')
+    full_json=$(run_ssm app1 "docker exec portal-b2b-health-aggregator python3 -c \"import urllib.request; req=urllib.request.Request('http://127.0.0.1:8089/health/ready?full=true', headers={'X-Health-Details':'1'}); print(urllib.request.urlopen(req, timeout=10).read().decode())\"" "Health profundo interno" 2>/dev/null | grep -E '^\{' | tail -n 1 || echo '{}')
+    if [[ -z "${full_json}" || "${full_json}" == "{}" ]]; then
+      full_json=$(curl -ksS --max-time 15 "https://${edge_host}/health/ready" 2>/dev/null || echo '{}')
+    fi
     local full_status db_st rp_st svc_up svc_total
     read -r full_status db_st rp_st svc_up svc_total < <(python3 - "${full_json}" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1] or "{}")
 checks = d.get("checks") or {}
-db = (checks.get("database") or {}).get("status", "UNKNOWN")
-rp = (checks.get("redpanda") or {}).get("status", "UNKNOWN")
+raw_db = checks.get("database")
+raw_rp = checks.get("redpanda")
+db = raw_db.get("status", "UNKNOWN") if isinstance(raw_db, dict) else (str(raw_db) if raw_db else "UNKNOWN")
+rp = raw_rp.get("status", "UNKNOWN") if isinstance(raw_rp, dict) else (str(raw_rp) if raw_rp else "UNKNOWN")
 svcs = checks.get("services") or {}
 if isinstance(svcs, dict) and "skipped" not in svcs:
     up = sum(1 for v in svcs.values() if isinstance(v, dict) and v.get("status") == "UP")
@@ -895,7 +911,7 @@ PY
     local served_counts
     served_counts=$(
       for _ in $(seq 1 6); do
-        (curl -ksSI --max-time 5 "https://${alb_dns}/health" 2>/dev/null || true) \
+        (curl -ksSI --max-time 5 "https://${edge_host}/health" 2>/dev/null || true) \
           | awk 'tolower($1)=="x-served-by:"{gsub(/\r/,"",$2); print $2}'
       done | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}'
     )

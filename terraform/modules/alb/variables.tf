@@ -48,6 +48,12 @@ variable "enable_waf" {
   default     = true
 }
 
+variable "enforce_host_header" {
+  type        = bool
+  description = "Quando true, aceita apenas requisicoes HTTPS com Host == domain_name e recusa acesso direto pelo DNS cru do ALB (HTTP 403)"
+  default     = false
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags padronizadas"

@@ -98,16 +98,17 @@ moved {
 
 # 5. Módulo do Application Load Balancer & WAF
 module "alb" {
-  source            = "../../modules/alb"
-  environment       = local.environment
-  project_name      = var.project_name
-  vpc_id            = module.network.vpc_id
-  public_subnet_ids = module.network.public_subnet_ids
-  security_group_id = module.security.alb_security_group_id
-  domain_name       = var.domain_name
-  route53_zone_id   = var.route53_zone_id
-  certificate_arn   = var.certificate_arn
-  tags              = local.standard_tags
+  source              = "../../modules/alb"
+  environment         = local.environment
+  project_name        = var.project_name
+  vpc_id              = module.network.vpc_id
+  public_subnet_ids   = module.network.public_subnet_ids
+  security_group_id   = module.security.alb_security_group_id
+  domain_name         = var.domain_name
+  route53_zone_id     = var.route53_zone_id
+  certificate_arn     = var.certificate_arn
+  enforce_host_header = true
+  tags                = local.standard_tags
 }
 
 # 6. Módulo de Computação: Aplicações Ativo-Ativo (app1 e app2)

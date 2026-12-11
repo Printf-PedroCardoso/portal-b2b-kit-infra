@@ -1,10 +1,11 @@
 # CATÁLOGO DE CONTRATOS DE EVENTOS — PORTAL B2B DISTRIBUÍDO
 **Versão:** 1.0 (CT-E08)  
-**Schema Registry:** Redpanda embutido (`http://localhost:18081` ou `rp-0:18081`)  
+**Schema Registry:** Redpanda embutido (local: `http://localhost:18081` ou `rp-0:18081`; AWS: `http://<MSG_PRIVATE_IP>:18081`)  
 **Política de Compatibilidade:** `BACKWARD` (CT-E07)  
-**Partições por Tópico:** 3 (CT-E09)  
-**Fator de Replicação:** 3 (`min.insync.replicas=2` - RNF-42)  
-**Retenção:** 7 dias (`retention.ms=604800000` - RNF-43); DLTs 14 dias; `empresa_atualizada` com `cleanup.policy=compact` (issue #15)  
+**Partições por Tópico:** 3 nos 30 tópicos oficiais (CT-E09); 1 nos 9 tópicos DLT  
+**Fator de Replicação:** 3 (`min.insync.replicas=2` / quórum Raft majoritário 2/3 - RNF-42)  
+**Limite de Payload por Evento:** 256 KB (`max.message.bytes=262144` - RNF-11)  
+**Retenção:** 7 dias (`retention.ms=604800000` - RNF-43); DLTs 14 dias (`1209600000`); `empresa_atualizada` com `cleanup.policy=compact` (issue #15)  
 
 ---
 

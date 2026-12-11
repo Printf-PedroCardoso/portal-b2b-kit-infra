@@ -55,7 +55,8 @@
         ],
         "metrics_collection_interval": 60,
         "resources": [
-          "*"
+          "ens5",
+          "eth0"
         ]
       }
     }

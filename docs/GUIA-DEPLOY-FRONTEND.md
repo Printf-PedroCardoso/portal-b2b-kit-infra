@@ -13,7 +13,7 @@ Este guia explica como publicar o frontend do Portal B2B ([`HugoParzival007/port
   - `/health`, `/health/live`, `/health/ready` e `/version` → respondidos pelo Gateway / `health-aggregator`
   - `/`, os 7 subcaminhos oficiais (`/usuarios/`, `/produtos/`, `/fornecimentos/`, `/demanda/`, `/negociacao/`, `/pedidos/`, `/logistica/`, com redirect `301` automático sem barra final) e todas as demais rotas SPA (`/dashboard`, `/mercado/...`, `/fretes/...`) → encaminhados ao container `frontends:80`
 - **Endereço oficial HTTPS (AWS `integracao`):** `https://portal-b2b.printf-pedro.com.br` (certificado ACM válido).
-- **Integração com APIs sem CORS e proxies internos:** como o frontend e as APIs ficam no **mesmo domínio**, chamadas do navegador devem usar **caminhos relativos** (ex.: `fetch('/api/v1/produtos')`, `fetch('/api/v1/auth/login')`). Quando o servidor interno do container `frontends` precisar chamar APIs server-side dentro da AWS sem passar pelo ALB, utilize o gateway interno (`http://gateway:8080/api/v1/...`) ou as variáveis já injetadas no container (`IDENTITY_BASE_URL=http://usuarios-service:8101`, `PRODUTOS_BASE_URL=http://produtos-service:8102`, `FORNECIMENTOS_BASE_URL=http://fornecimentos-service:8103`, `DEMANDA_BASE_URL=http://demanda-service:8104`, `MERCADO_BASE_URL=http://mercado-service:8105`, `NEGOCIACAO_BASE_URL=http://negociacao-service:8106`, `PEDIDOS_BASE_URL=http://pedidos-service:8107`, `LOGISTICA_BASE_URL=http://logistica-service:8108` e `TRANSPORTADORAS_BASE_URL=http://transportadoras-service:8109`).
+- **Integração com APIs sem CORS e proxies internos:** como o frontend e as APIs ficam no **mesmo domínio**, chamadas do navegador devem usar **caminhos relativos** (ex.: `fetch('/api/v1/produtos')`, `fetch('/api/v1/auth/login')`). Quando o servidor interno do container `frontends` precisar chamar APIs server-side dentro da AWS sem passar pelo ALB, utilize o gateway interno (`http://gateway:8080/api/v1/...`) ou as variáveis já injetadas no container (`AUTH_MODE=identity`, `SESSION_SECRET`, `IDENTITY_BASE_URL=http://usuarios-service:8101`, `PRODUTOS_BASE_URL=http://produtos-service:8102`, `FORNECIMENTOS_BASE_URL=http://fornecimentos-service:8103`, `DEMANDA_BASE_URL=http://demanda-service:8104`, `MERCADO_BASE_URL=http://mercado-service:8105`, `NEGOCIACAO_BASE_URL=http://negociacao-service:8106`, `PEDIDOS_BASE_URL=http://pedidos-service:8107`, `LOGISTICA_BASE_URL=http://logistica-service:8108` e `TRANSPORTADORAS_BASE_URL=http://transportadoras-service:8109`).
 
 ---
 
@@ -56,7 +56,7 @@ CMD ["nginx", "-g", "daemon off;"]
 
 > **Atenção (`RNF-26`):** utilize `nginx:1.30-alpine` + `apk upgrade --no-cache` para garantir **0 vulnerabilidades CRITICAL** na etapa do Trivy do workflow.
 
-> **Obs.:** se preferirem servir com `node projeto-final/server.js` em vez de Nginx, alterem o host de `127.0.0.1` para `0.0.0.0`, escutem na porta `80` e exponham `GET /health` retornando HTTP `200`.
+> **Obs.:** o healthcheck do `docker-compose.aws.yml` e do `aws-deploy-service.sh` valida **`GET http://127.0.0.1:80/`** (via `wget`/`curl` dentro do container). Se preferirem servir com `node projeto-final/server.js` em vez de Nginx, alterem o host de `127.0.0.1` para `0.0.0.0`, escutem na porta `80`, garantam que `GET /` responda sem erro (2xx/3xx) e mantenham `wget` ou `curl` disponível na imagem.
 
 ### c) `.github/workflows/deploy.yml`
 Copie [`docs/templates/deploy-microservico.yml`](templates/deploy-microservico.yml) para `.github/workflows/deploy.yml` e altere **apenas** a linha `SERVICE_NAME`:

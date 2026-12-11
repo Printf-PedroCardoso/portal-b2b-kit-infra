@@ -66,6 +66,8 @@ jobs:
     steps:
       - name: Checkout do repositorio BDSD
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Garantir cliente psql disponivel
         run: |
@@ -147,14 +149,14 @@ jobs:
 
           echo "SSM Command ID: ${COMMAND_ID}"
 
-          # Aguarda conclusao na app1 (timeout ~5 min)
-          for i in $(seq 1 60); do
+          # Aguarda conclusao na app1 (timeout ~6 min, superior ao flock -w 300)
+          for i in $(seq 1 72); do
             STATUSES=$(aws ssm list-command-invocations \
               --command-id "${COMMAND_ID}" \
               --query "CommandInvocations[].Status" \
               --output text)
 
-            echo "[Tentativa ${i}/60] Status na app1: ${STATUSES:-Aguardando...}"
+            echo "[Tentativa ${i}/72] Status na app1: ${STATUSES:-Aguardando...}"
 
             if [[ -n "${STATUSES}" ]] && ! echo "${STATUSES}" | grep -qE "Pending|InProgress|Delayed"; then
               break

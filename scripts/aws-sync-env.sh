@@ -77,11 +77,9 @@ if [[ -f "${ENV_FILE}" ]]; then
   EXISTING_COMPOSE_PROFILES=$(grep -E '^COMPOSE_PROFILES=' "${ENV_FILE}" | head -n1 | cut -d'=' -f2- || true)
 fi
 
-# Em producao/hml, health check estrito ativo por padrao; em integracao pode ser sobrescrito
-HEALTH_STRICT_DEFAULT="true"
-if [[ "${ENVIRONMENT}" == "integracao" ]]; then
-  HEALTH_STRICT_DEFAULT="false"
-fi
+# Health check estrito ativo por padrao (verifica RDS + Redpanda + 9 servicos - RNF-05, RFI-03);
+# pode ser sobrescrito via variavel de ambiente HEALTH_STRICT_MODE=false em manutencoes pontuais.
+HEALTH_STRICT_DEFAULT="${HEALTH_STRICT_MODE:-true}"
 
 # Preserva SASL_SSL e lista de brokers se a CA PEM do Redpanda ja estiver provisionada na EC2
 KAFKA_PROTOCOL_DEFAULT="PLAINTEXT"

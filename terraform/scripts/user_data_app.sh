@@ -8,11 +8,11 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-echo "==> [1/7] Atualizando repositórios e sistema operacional..."
+echo "==> [1/8] Atualizando repositórios e sistema operacional..."
 apt-get update -y
 apt-get upgrade -y
 
-echo "==> [2/7] Instalando utilitários essenciais, Git, chrony e unattended-upgrades..."
+echo "==> [2/8] Instalando utilitários essenciais, Git, chrony e unattended-upgrades..."
 apt-get install -y \
   apt-transport-https \
   ca-certificates \
@@ -34,7 +34,7 @@ systemctl restart chrony
 systemctl enable unattended-upgrades
 systemctl restart unattended-upgrades
 
-echo "==> [3/7] Instalando AWS CLI v2 oficial..."
+echo "==> [3/8] Instalando AWS CLI v2 oficial..."
 if ! command -v aws &> /dev/null; then
   curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
   unzip -q /tmp/awscliv2.zip -d /tmp
@@ -42,7 +42,7 @@ if ! command -v aws &> /dev/null; then
   rm -rf /tmp/aws /tmp/awscliv2.zip
 fi
 
-echo "==> [4/7] Instalando Docker Engine e Docker Compose Plugin..."
+echo "==> [4/8] Instalando Docker Engine e Docker Compose Plugin..."
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 chmod a+r /etc/apt/keyrings/docker.gpg
@@ -60,7 +60,7 @@ systemctl start docker
 # Adiciona o usuário padrão 'ubuntu' ao grupo docker para execução sem root
 usermod -aG docker ubuntu
 
-echo "==> [5/7] Configurando diretórios da aplicação e permissões..."
+echo "==> [5/8] Configurando diretórios da aplicação e permissões..."
 mkdir -p /opt/portal-b2b/{apps,config,logs,certs/redpanda}
 chown -R ubuntu:ubuntu /opt/portal-b2b
 
@@ -118,7 +118,7 @@ cat <<'CWEOF' > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.jso
       "net": {
         "measurement": ["bytes_sent", "bytes_recv", "err_in", "err_out"],
         "metrics_collection_interval": 60,
-        "resources": ["*"]
+        "resources": ["ens5", "eth0"]
       }
     }
   }

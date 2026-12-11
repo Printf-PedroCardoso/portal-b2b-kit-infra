@@ -3,17 +3,20 @@ CHECKLIST COMPLETO DE TRANSIÇÃO PARA PRODUÇÃO / ENTREGA FINAL (100% INFRA)
 Portal B2B Distribuído — Equipe de Infraestrutura
 ================================================================================
 
-Durante o desenvolvimento em `integracao`, alguns recursos ficam deliberadamente
-desligados ou em modo econômico para preservar créditos AWS:
-  - RDS `multi_az = false`
-  - Rotação automática RDS `enable_rds_rotation = false`
-  - Instância `app2` parada no agendador (`ACTIVE_APP_NODES=app1`)
-  - Redpanda em nó único (`rp-2` na EC2 `msg`, sem `redpanda-cluster` em app1/app2)
-  - `HEALTH_STRICT_MODE=false` (enquanto nem todos os 9 serviços estão no ar)
-  - State Terraform local (`backend.tf` opcional até virada)
+ESTADO ATUAL DO AMBIENTE `integracao` (ATUALIZADO EM 2026-12-10):
+  - Backend remoto S3 + DynamoDB Lock (`terraform/envs/integracao/backend.tf`): ATIVO
+  - RDS PostgreSQL 17 Multi-AZ (`multi_az = true`): ATIVO
+  - Rotação automática RDS <= 90 dias (`enable_rds_rotation = true`): ATIVO
+  - Instâncias `app1` + `app2` ativo-ativo (`ACTIVE_APP_NODES=app1,app2`): ATIVO
+  - Cluster Redpanda 3 nós (2+1) + TLS + SASL/SCRAM-SHA-256 + 30 tópicos + 9 DLTs: ATIVO
+  - ALB HTTPS (ACM `portal-b2b.printf-pedro.com.br`), HTTP 301, WAF e `enforce_host_header=true`: ATIVO
+  - `HEALTH_STRICT_MODE=true` (health check profundo dos 9 serviços + RDS + Redpanda): ATIVO
+  - Exercício de RTO em `hml` (`docs/EVIDENCIA-EXERCICIO-RTO-hml.md` — 51,60 min <= 60 min): CONCLUÍDO
+  - Agendamento de energia (`module "scheduler"`): ATIVO em `integracao` (desliga 00:00 BRT e religa RDS+msg 09:50 / app1+app2 09:58 BRT; desabilitar em dias de avaliação 24x7 ou usar `envs/prod`).
 
-Ao executar o roteiro abaixo (Cenário A ou Cenário B), a infraestrutura passa a
-atender 100% dos requisitos de sua jurisdição formal (ver docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md).
+O roteiro abaixo permanece como referência operacional para recriação/auditoria de
+`integracao` (Cenário A) ou provisionamento dedicado de `prod`/`hml` (Cenário B),
+atendendo 100% da jurisdição formal da Infraestrutura (ver docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md).
 
 --------------------------------------------------------------------------------
 CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega Final
@@ -111,9 +114,9 @@ CENÁRIO B — Provisionar o ambiente dedicado `terraform/envs/prod` (ou `hml`)
 2. PROVISIONAR A INFRAESTRUTURA DE PROD (já nasce 100% HA + Rotação RDS)
    • Execute:
        cd terraform/envs/prod && terraform init && terraform plan && terraform apply
-   • Por padrão, `prod` (e `hml`) já provisionam:
+   • Por padrão, `prod` já provisiona (e `hml` replica o mesmo HA com `deletion_protection = false` e `skip_final_snapshot = true`):
        - 2 EC2 `t3.large` ativo-ativo (`app1` e `app2`) + 1 EC2 `t3.large` (`msg`) com porta Raft 33145
-       - RDS PostgreSQL 17 Multi-AZ, `deletion_protection = true`, `skip_final_snapshot = false`, backup 7d
+       - RDS PostgreSQL 17 Multi-AZ (`deletion_protection = true` e `skip_final_snapshot = false` em `prod`), backup 7d
        - Rotação automática de credenciais RDS <= 90 dias (`enable_rds_rotation = true` — RNF-25)
        - ALB HTTPS/301 + WAF (Common + Known Bad Inputs) + CloudWatch Dashboard + Alarmes SNS + Budgets 80%
        - Outputs completos de CI/CD (`ecr_registry_url`, `ci_deployer_access_key_id`, `ci_deployer_secret_access_key`)
@@ -130,22 +133,21 @@ CENÁRIO B — Provisionar o ambiente dedicado `terraform/envs/prod` (ou `hml`)
 CHECKLIST FINAL DE VALIDAÇÃO (100% DOS REQUISITOS DE INFRAESTRUTURA)
 --------------------------------------------------------------------------------
 
-[ ] INF-01 / INF-02 / INF-07 / INF-08: VPC Multi-AZ, SGs sem porta 22 e sem 0.0.0.0/0 interno, SSM online em app1/app2/msg.
-[ ] INF-03 / RNF-16: `curl -I http://<ALB_DNS>/` retorna `301 Moved Permanently` para `https://`; HTTPS usa TLS >= 1.2; WAF ativo (RNF-22).
-[ ] INF-04 / RFI-02: `curl -kI https://<ALB_DNS>/health` alterna `X-Served-By` entre `app1` e `app2` (>= 30% cada em 40 reqs).
-[ ] INF-03 / RNF-05 / CA-01: ALB Target Group mostra `app1` e `app2` `healthy` em `/health/ready` profundo (HEALTH_STRICT_MODE=true); parar 1 serviço na `app1` gera `503` em `/health/ready` e retira `app1` em <= 15 s (RNF-02) com 0 erros 5xx (RFI-03, RNF-03, CA-03).
-[ ] RFI-04 / RFI-05 / CA-02: Todos os 9 prefixos `/api/v1/*` retornam `X-Service-Name` correto; 7 subcaminhos de front-end retornam HTTP 200.
-[ ] RNF-23: Rate limiting (100 req/s por IP real com burst 50) retorna HTTP 429 ao exceder limite.
-[ ] INF-06 / RNF-25: `make aws-status` confirma RDS Multi-AZ `True`, criptografado, backup 7d e rotação <= 90d ativa no Secrets Manager.
-[ ] RFI-07 / RNF-04 / RNF-20 / RNF-42 / RNF-43 / CT-E07 / CA-04 / CA-05: `rpk cluster info` mostra 3 brokers (`rp-0`, `rp-1`, `rp-2`), conexão sem TLS recusada, todos os tópicos com RF=3, ISR=3, `min.insync.replicas=2`, `max.message.bytes=262144`, retenção 7d/14d e Schema Registry em `BACKWARD`.
-[ ] RFI-09.1 / RNF-19 / CA-07: `/opt/portal-b2b/.env` NÃO contém `DB_ADMIN_*` (segregado em `.env.admin`); `gitleaks` sem achados no repositório.
-[ ] RNF-21 / CA-08: Ferramentas admin (PgAdmin 5050, Kafka UI 8090, Uptime Kuma 3001) exigem login e só respondem via SSM port forwarding em `127.0.0.1`.
-[ ] RNF-26 / INF-09 / RFI-15 / CA-13: ECR com `scan_on_push=true` e `IMMUTABLE`; Trivy 0 CRITICAL no CI; rolling update `app1 -> app2` sem 5xx.
-[ ] INF-10 / RNF-35: Todos os e-mails de `alert_email` e `additional_alert_emails` confirmados no AWS SNS / Budgets (alerta 80% de US$ 500 e alarmes `unhealthy-hosts`, `rds-high-connections`, `kafka-consumer-lag`).
-[ ] RNF-29 / RNF-30 / RNF-31 / RNF-32 / RNF-33 / RNF-34 / RNF-36:
-    - CloudWatch Logs Insights (`/aws/ec2/portal-b2b/<env>/apps`, retenção 30d KMS) correlaciona `correlationId` em >= 3 serviços;
-    - Dashboard `portal-b2b-<env>-observability` exibe CPU/Memória/Disco/Rede de app1/app2/msg, ALB, RDS e ConsumerLag;
-    - Métricas `http_requests_total` e `http_request_duration_seconds` presentes em `PortalB2B/<env>`;
-    - AWS X-Ray Service Map exibe grafo distribuído cobrindo >= 3 serviços.
-[ ] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) executado em `hml` via `./scripts/aws-rto-exercise.sh --env hml --mode rebuild-app` (gerando `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` com timestamps reais) e líderes nominais das demais equipes (D-13) preenchidos em `docs/arquitetura-aws.md`.
-[ ] PÓS-ENTREGA (IMPORTANTE!): Após a apresentação/avaliação, execute `terraform destroy` para zerar custos (em `prod`, antes do destroy, troque `deletion_protection = false` e `skip_final_snapshot = true`).
+[x] INF-01 / INF-02 / INF-07 / INF-08: VPC Multi-AZ, SGs com portas explícitas sem porta 22 e sem 0.0.0.0/0 interno, SSM online em app1/app2/msg.
+[x] INF-03 / RNF-16: `curl -I http://portal-b2b.printf-pedro.com.br/` retorna `301 Moved Permanently` para `https://`; HTTPS usa TLS 1.3/1.2 (ACM válido); `enforce_host_header=true`; WAF ativo (RNF-22).
+[x] INF-04 / RFI-02: `curl -I https://portal-b2b.printf-pedro.com.br/health` alterna `X-Served-By` entre `app1` e `app2` (>= 30% cada em 40 reqs).
+[x] INF-03 / RNF-05 / CA-01: ALB Target Group mostra `app1` e `app2` `healthy` em `/health/ready` profundo (`HEALTH_STRICT_MODE=true`); parar 1 serviço na `app1` gera `503` em `/health/ready` e retira `app1` em <= 15 s (RNF-02) com 0 erros 5xx (RFI-03, RNF-03, CA-03).
+[x] RFI-04 / RFI-05 / CA-02: Todos os 9 prefixos `/api/v1/*` retornam `X-Service-Name` correto; 7 subcaminhos de front-end roteados pelo Gateway.
+[x] RNF-23: Rate limiting (100 req/s por IP real com burst 50) retorna HTTP 429 ao exceder limite; payload > 1 MB retorna HTTP 413 (RNF-11).
+[x] INF-06 / RNF-25: `make aws-status` confirma RDS PG 17 Multi-AZ `True`, criptografado, backup 7d, `rds.force_ssl=1` e rotação <= 90d ativa no Secrets Manager.
+[x] RFI-07 / RNF-04 / RNF-20 / RNF-42 / RNF-43 / CT-E07 / CA-04 / CA-05: Cluster Redpanda 3 brokers (`rp-0`, `rp-1`, `rp-2`), conexão sem TLS/SASL recusada, 30 tópicos + 9 DLTs com RF=3, quórum Raft 2/3, `max.message.bytes=262144`, retenção 7d/14d (`compact` em `empresa_atualizada`) e Schema Registry em `BACKWARD`.
+[x] RFI-09.1 / RNF-19 / CA-07: `/opt/portal-b2b/.env` NÃO contém `DB_ADMIN_*` (segregado em `.env.admin`); `gitleaks` sem achados no repositório.
+[x] RNF-21 / CA-08: Ferramentas admin (PgAdmin 5050, Kafka UI 8090, Uptime Kuma 3001) exigem login e só respondem via SSM port forwarding em `127.0.0.1`.
+[x] RNF-26 / INF-09 / RFI-15 / CA-13: 18 repositórios ECR com `scan_on_push=true` e `IMMUTABLE`; Trivy 0 CRITICAL no CI; rolling update `app1 -> app2` sem 5xx.
+[ ] INF-10 / RNF-35: Confirmar que TODOS os e-mails de `alert_email` e `additional_alert_emails` aceitaram a subscrição no AWS SNS (Budgets 80%/100% de US$ 500 e alarmes `unhealthy-hosts`, `rds-high-connections`, `kafka-consumer-lag` ativos).
+[x] RNF-29 / RNF-30 / RNF-31 / RNF-32 / RNF-33 / RNF-34 / RNF-36:
+    - CloudWatch Log Groups (`/aws/ec2/.../apps`, `/redpanda`, `/aws/rds/.../postgresql`, `/aws/lambda/...-rds-rotator`) com retenção 30d e KMS;
+    - Dashboard `portal-b2b-integracao-observability` exibe CPU/Memória/Disco/Rede (`ens5`), ALB, RDS e `ConsumerLag`;
+    - IMDSv2 `http_put_response_hop_limit = 2` habilitado para ADOT Collector exportar `/metrics` EMF (`PortalB2B/integracao`) e traces distribuídos para o AWS X-Ray.
+[x] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) executado em `hml` com evidência real em `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` (`51,60 min <= 60 min`, `APROVADO`). *(Pendência externa D-13: líderes nominais de BD, Auth e Domínios em `docs/arquitetura-aws.md`.)*
+[ ] AVALIAÇÃO 24x7 / PÓS-ENTREGA: Desabilitar temporariamente `module "scheduler"` nos dias de avaliação 24x7 (`RNF-01`); após o encerramento da disciplina, executar `terraform destroy` para zerar custos (em `prod`, antes do destroy, troque `deletion_protection = false` e `skip_final_snapshot = true`).

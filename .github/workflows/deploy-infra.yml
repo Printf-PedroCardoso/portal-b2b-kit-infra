@@ -1,7 +1,8 @@
 # ==============================================================================
 # Valida seguranca das imagens (Trivy 0 CRITICAL - RNF-26) e executa Rolling
 # Update sequencial (app1 -> valida /health/ready -> app2) do Gateway,
-# Health-Aggregator e Frontends via AWS SSM (RFI-15, CA-13).
+# Health-Aggregator e ADOT Collector via AWS SSM (RFI-15, CA-13).
+# Nota: a imagem `frontends` em producao e publicada pelo repositorio da equipe UX/UI.
 # ==============================================================================
 
 name: Sync Infra e Gateway (AWS Integracao)
@@ -13,7 +14,6 @@ on:
     paths:
       - "docker-compose.aws.yml"
       - "gateway/**"
-      - "frontends/**"
       - "scripts/aws-*.sh"
       - "scripts/infra-check.sh"
       - "scripts/init_topics.sh"
@@ -90,8 +90,9 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Sincronizar repositorio e atualizar Gateway/Health-Aggregator sequencialmente (app1 -> app2)
+      - name: Sincronizar repositorio e atualizar Gateway/Health-Aggregator/ADOT sequencialmente (app1 -> app2)
         run: |
+          SYNCED_COUNT=0
           sync_node() {
             local NODE_LABEL="$1"
             local INSTANCE_ID
@@ -110,6 +111,8 @@ jobs:
               return 0
             fi
 
+            SYNCED_COUNT=$((SYNCED_COUNT + 1))
+
             echo "=================================================================="
             echo "==> [${NODE_LABEL}] Atualizando Infra/Gateway em ${INSTANCE_ID}..."
             echo "=================================================================="
@@ -125,12 +128,13 @@ jobs:
                 "git pull --ff-only",
                 "chmod +x scripts/*.sh",
                 "mkdir -p /opt/portal-b2b/certs/redpanda",
-                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build health-aggregator",
+                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build --force-recreate --no-deps health-aggregator",
                 "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --build --force-recreate --no-deps gateway",
+                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --force-recreate --no-deps adot-collector",
                 "if grep -q '^TAG_FRONTENDS=' .env.tags 2>/dev/null; then docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags up -d --no-deps frontends; fi",
                 "for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/health/live >/dev/null && curl -fsS http://127.0.0.1:8080/health/ready >/dev/null && break; sleep 3; done",
                 "curl -fsS http://127.0.0.1:8080/health/ready",
-                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway frontends"
+                "docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags ps health-aggregator gateway adot-collector frontends"
               ]' \
               --query "Command.CommandId" \
               --output text)
@@ -179,3 +183,8 @@ jobs:
           # Atualiza app1 primeiro e valida /health/ready antes de tocar na app2 (RFI-15)
           sync_node "app1"
           sync_node "app2"
+
+          if [[ "${SYNCED_COUNT}" -eq 0 ]]; then
+            echo "ERRO: Nenhuma instancia app1/app2 estava em execucao no ambiente '${ENVIRONMENT}'. Execute o sync durante a janela ativa ou ligue o ambiente antes."
+            exit 1
+          fi

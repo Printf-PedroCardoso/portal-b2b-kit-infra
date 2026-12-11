@@ -14,7 +14,7 @@ Este repositório contém toda a **fundação compartilhada de infraestrutura lo
 - **Banco de Dados Relacional:** **PostgreSQL 17.6** (`postgres:17.6-alpine` local com `pg-primary` + `pg-replica` em streaming replication; **Amazon RDS PostgreSQL 17** na AWS) com o banco `portal_b2b` inicializado a partir do modelo oficial da Equipe de Banco de Dados ([`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD)) — **13 tabelas no schema `public`**, carga inicial de perfis e as 9 roles `svc_*` com permissões DML (incluindo `ALTER DEFAULT PRIVILEGES`). *(O script legado de 9 schemas isolados é mantido apenas como referência histórica em `database/01-init.legacy.sql`.)*
 - **Barramento de Mensageria:** Cluster **Redpanda v24.1.8 de 3 brokers** (`rp-0`, `rp-1`, `rp-2`, compatível 100% com a API Apache Kafka) na porta `19092`, com **TLS + SASL/SCRAM-SHA-256** no ambiente local e os **30 tópicos oficiais + 9 DLTs (39 tópicos)** pré-configurados (15 de negócio + 5 de governança/estado do Identity-Service, incluindo `empresa_atualizada` compactado + 4 de Logística e Transporte + 4 de Fornecimento e Produtos + 1 de Compra/Demanda/Mercado + 1 de Negociação e Pedidos) e Schema Registry em modo `BACKWARD` na porta `18081`.
 - **Redis (Denylist de Tokens):** Instância `redis:7.4.6-alpine` na porta `6379` (AOF, `maxmemory 256mb`, política `volatile-lru`) para revogação imediata de tokens no logout do Identity-Service.
-- **Ponto Único de Borda e Health Check Profundo:** **Gateway Nginx** (`nginx:1.30-alpine`, non-root) nas portas `8080` (HTTP → `301` para HTTPS) e `8443` (HTTPS TLS 1.2/1.3) + **`health-aggregator`** (`/health/ready`, `/health/live`, `/version`), roteando `/api/v1/*` (incluindo `/api/v1/auth/`, `/api/v1/tenants`, `/api/v1/users/` e `/.well-known/jwks.json`) e os 7 subcaminhos de front-ends (`/usuarios/`, `/produtos/`, `/fornecimentos/`, `/demanda/`, `/negociacao/`, `/pedidos/`, `/logistica/`), com rate limiting (`100 req/s`, `burst=50` → `429`), limite de payload (`1 MB` → `413`) e injeção de `X-Correlation-Id`.
+- **Ponto Único de Borda e Health Check Profundo:** **Gateway Nginx** (`nginx:1.30-alpine`, non-root) nas portas `8080` (HTTP → `301` para HTTPS) e `8443` (HTTPS TLS 1.2/1.3) + **`health-aggregator`** (`/health/ready`, `/health/live`, `/version`), roteando `/api/v1/*` (incluindo `/api/v1/auth/`, `/api/v1/tenants`, `/api/v1/users/`, `/api/v1/economic-groups`, `/api/v1/platform/` e `/.well-known/jwks.json`) e os 7 subcaminhos de front-ends (`/usuarios/`, `/produtos/`, `/fornecimentos/`, `/demanda/`, `/negociacao/`, `/pedidos/`, `/logistica/`), com rate limiting (`100 req/s`, `burst=50` → `429`), limite de payload (`1 MB` → `413`) e injeção de `X-Correlation-Id`.
 - **Painéis Administrativos e Observabilidade Local (escuta restrita a `127.0.0.1`):**
   - **PgAdmin 4** (`5050`), **Kafka UI** (`8090`, com login + TLS/SASL) e **Uptime Kuma** (`3001`);
   - **Prometheus** (`9090`), **Alertmanager** (`9093`), **Grafana** (`3000`, com dashboard pronto), **Loki + Promtail** (`3100`), **Jaeger** (`16686`) e exporters (`cadvisor`, `node-exporter`, `postgres-exporter`, `kafka-exporter`).
@@ -40,7 +40,9 @@ kit-integracao-infraestrutura/
 │   ├── GUIA-DEPLOY-GRUPOS.md               # Deploy automático de microsserviços na AWS via GitHub Actions
 │   ├── GUIA-DEPLOY-FRONTEND.md             # Deploy automático do front-end unificado na AWS
 │   ├── GUIA-DEPLOY-BANCO.md                # Deploy automático de migrations PostgreSQL 17 (BDSD) no RDS
+│   ├── GUIA-ACESSO-RDS-DBA.md              # Acesso direto ao Amazon RDS via túnel SSM para a Equipe de BD
 │   ├── GUIA-OBSERVABILIDADE-GRUPOS.md      # Logs JSON, Prometheus /metrics e OpenTelemetry/X-Ray
+│   ├── EVIDENCIA-EXERCICIO-RTO-hml.md      # Evidência real do exercício DR/RTO em hml (51,60 min <= 60 min)
 │   ├── PLANO-INTEGRACAO-RDS-BDSD.md        # Registro histórico da migração PG 17 + integração BDSD
 │   ├── grupos_trabalho.md                  # Lista oficial dos 9 grupos, integrantes e repositórios
 │   └── templates/                          # Templates GitHub Actions (deploy-microservico.yml, deploy-banco-bdsd.yml)
@@ -61,18 +63,18 @@ kit-integracao-infraestrutura/
 ├── frontends/                              # Nginx + apps dos 7 domínios (logistica completo + 6 páginas base)
 ├── observabilidade/                        # Prometheus, alerts, Alertmanager, Promtail, Grafana, ADOT e CloudWatch Agent
 ├── scripts/
-│   ├── README.md                           # Catálogo completo dos 16 scripts locais e AWS
+│   ├── README.md                           # Catálogo completo dos 17 scripts locais e AWS
 │   ├── gen_certs.sh                        # Gera CA e certificados TLS locais do Redpanda (./certs/redpanda)
 │   ├── init_topics.sh                      # Cria/valida os 30 tópicos oficiais + 9 DLTs + Schema Registry BACKWARD
 │   ├── deploy.sh / rolling_update.sh       # Deploy local ativo-ativo e rolling update zero-downtime
 │   ├── infra-check.sh                      # Validação estática e dinâmica da infraestrutura
-│   └── aws-*.sh                            # Operação AWS (ops, sync-env, deploy-service, init/migrate-rds, redpanda-cluster, observability, rto-exercise, bootstrap-tfstate)
+│   └── aws-*.sh                            # Operação AWS (ops, demo-tests, sync-env, deploy-service, init/migrate-rds, redpanda-cluster, observability, rto-exercise, bootstrap-tfstate)
 ├── services/
 │   ├── common/                             # Módulos Python compartilhados (logger, errors, auth, health, telemetry, events, etc.)
 │   │   └── CONTRACTS.md                    # Apontamento único para o CONTRACTS.md da raiz
 │   └── *-service/                          # 9 boilerplates FastAPI locais (:8101 a :8109, armazenamento em memória)
 ├── .env.example                            # Modelo de variáveis de ambiente (sem segredos reais)
-├── docker-compose.yml                      # Stack local completa (38 containers: app1+app2, PG 17, Redpanda 3x, Redis, Observabilidade)
+├── docker-compose.yml                      # Stack local completa (40 containers: app1+app2, PG 17, Redpanda 3x, Redis, Observabilidade)
 ├── docker-compose.app3.yml                 # Override local para escalar a 3ª instância (app3)
 ├── docker-compose.aws.yml                  # Stack de produção/integração executada nas EC2 app1 e app2
 ├── docker-compose.admin.aws.yml            # PgAdmin, Kafka UI e Uptime Kuma na EC2 app1 via SSM (127.0.0.1)
@@ -153,7 +155,7 @@ PYTHONPATH=.. uvicorn main:app --reload --port 8104
 Acesse a documentação Swagger em `http://localhost:8104/docs` ou via Gateway em `https://localhost:8443/api/v1/demandas` (usando `curl -k` em testes locais).
 
 ### Modo B — Execução da Stack Completa em Contêineres (Ativo-Ativo + Observabilidade)
-Para subir todos os 38 containers (`app1` + `app2`, PostgreSQL 17, Redpanda 3x, Redis, Gateway, Front-ends e stack completa de observabilidade):
+Para subir todos os 40 containers (`app1` + `app2`, PostgreSQL 17, Redpanda 3x, Redis, Gateway, Front-ends e stack completa de observabilidade):
 ```bash
 make up
 # Validação automatizada da infraestrutura:
@@ -214,13 +216,15 @@ make rolling-update VERSION=1.0.1
 - [**`docs/GUIA-DEPLOY-GRUPOS.md`**](docs/GUIA-DEPLOY-GRUPOS.md) — deploy automático dos microsserviços (ECR + Trivy + Rolling Update via SSM).
 - [**`docs/GUIA-DEPLOY-FRONTEND.md`**](docs/GUIA-DEPLOY-FRONTEND.md) — deploy automático do front-end unificado (`frontends`).
 - [**`docs/GUIA-DEPLOY-BANCO.md`**](docs/GUIA-DEPLOY-BANCO.md) — deploy automático de migrations SQL (`zzMaverick/BDSD`) no Amazon RDS PostgreSQL 17.
+- [**`docs/GUIA-ACESSO-RDS-DBA.md`**](docs/GUIA-ACESSO-RDS-DBA.md) — acesso direto ao Amazon RDS PostgreSQL 17 via túnel SSM (DBeaver, pgAdmin, `psql`, PITR).
 - [**`docs/GUIA-OBSERVABILIDADE-GRUPOS.md`**](docs/GUIA-OBSERVABILIDADE-GRUPOS.md) — logs JSON em `stdout`, `/metrics` Prometheus e OpenTelemetry → AWS X-Ray.
 
 ### Infraestrutura AWS, Terraform e Operação (Equipe de Infraestrutura)
 - [**`docs/arquitetura-aws.md`**](docs/arquitetura-aws.md) — arquitetura de referência na AWS, ADRs, custos e runbook DR/RTO.
+- [**`docs/EVIDENCIA-EXERCICIO-RTO-hml.md`**](docs/EVIDENCIA-EXERCICIO-RTO-hml.md) — evidência real do exercício DR/RTO em `hml` (`51,60 min <= 60 min`, `RNF-37`).
 - [**`docs/guia-iniciante-aws.md`**](docs/guia-iniciante-aws.md) — passo a passo de operação AWS/Terraform e controle de custos.
 - [**`terraform/README.md`**](terraform/README.md) — catálogo dos 11 módulos Terraform e comandos de `plan`/`apply`.
-- [**`scripts/README.md`**](scripts/README.md) — catálogo completo dos 16 scripts locais e AWS.
+- [**`scripts/README.md`**](scripts/README.md) — catálogo completo dos 17 scripts locais e AWS.
 - [**`checklist_producao.txt`**](checklist_producao.txt) — roteiro de virada de `integracao` para HA/produção e checklist final.
 - [**`docs/PLANO-INTEGRACAO-RDS-BDSD.md`**](docs/PLANO-INTEGRACAO-RDS-BDSD.md) — registro histórico da migração PG 17 + automação `BDSD`.
 

@@ -1,6 +1,6 @@
 # Catálogo de Scripts — Infraestrutura Portal B2B
 
-Índice completo dos **16 scripts** da pasta `scripts/`, onde cada um deve ser executado e para que serve.
+Índice completo dos **17 scripts** da pasta `scripts/`, onde cada um deve ser executado e para que serve.
 
 > **Dica rápida no terminal:** rode `make help` na raiz do repositório para ver os atalhos de 1 linha (locais e AWS), ou `./scripts/aws-ops.sh --help` para os comandos de operação AWS.
 
@@ -18,6 +18,7 @@
 | [`aws-ops.sh`](aws-ops.sh) | CLI rápido de operação AWS via SSM e GitHub Actions: abre sessão shell em `app1`/`app2`/`msg`, exibe status (EC2 + SSM + RDS), lista containers em tabela compacta (`ps`), valida toda a infra (`check`), atualiza Secrets nos 8 repos (`gh-secrets`), dispara e monitora workflows de deploy (`gh-deploy`/`gh-runs`), coleta logs e gerencia migrations do RDS. | `./scripts/aws-ops.sh check`<br>`./scripts/aws-ops.sh ps`<br>`./scripts/aws-ops.sh gh-secrets`<br>`./scripts/aws-ops.sh gh-deploy`<br>*(ou via `make aws-check`, `make aws-ps`, `make aws-secrets`, `make aws-deploy-all`, `make aws-workflows`)* |
 | [`aws-bootstrap-tfstate.sh`](aws-bootstrap-tfstate.sh) | Cria o bucket S3 criptografado/versionado (`portal-b2b-terraform-state-<env>`) e a tabela DynamoDB (`portal-b2b-terraform-locks-<env>`) para ativar o backend remoto do Terraform (`INF-11`, `RES-10`). | `./scripts/aws-bootstrap-tfstate.sh integracao us-east-2` |
 | [`aws-rto-exercise.sh`](aws-rto-exercise.sh) | Automatiza e cronometra em UTC o exercício de recuperação de desastres (`RNF-37` — RTO ≤ 60 min) em `hml` (`dry-run`, `rebuild-app`, `full-env`), bloqueando execução destrutiva em `prod` e gerando `docs/EVIDENCIA-EXERCICIO-RTO-<env>.md`. | `./scripts/aws-rto-exercise.sh --env hml --mode dry-run`<br>`./scripts/aws-rto-exercise.sh --env hml --mode rebuild-app --operator "Nome"` |
+| [`aws-demo-tests.sh`](aws-demo-tests.sh) | Suíte de testes e provas de banca ao vivo na AWS (`borda`, `ratelimit`, `redpanda`, `seguranca`, `failover` e `all`): valida HTTP 301, HTTPS, balanceamento `app1`/`app2`, 9 APIs, 7 fronts, rate limit 429, payload 413, 30 tópicos + 9 DLTs RF=3 e failover zero-downtime. | `./scripts/aws-demo-tests.sh all`<br>*(ou `make aws-test-all`, `make aws-test-failover`)* |
 
 ---
 

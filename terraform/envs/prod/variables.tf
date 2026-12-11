@@ -57,3 +57,15 @@ variable "certificate_arn" {
   description = "ARN do certificado ACM validado (opcional; se vazio gera autoassinado no ACM — INF-03)"
   default     = ""
 }
+
+variable "ami_id" {
+  type        = string
+  description = "AMI fixa opcional do Ubuntu 22.04 LTS (vazio = busca dinamica via SSM Parameter Store)"
+  default     = ""
+}
+
+variable "enforce_host_header" {
+  type        = bool
+  description = "Se true, bloqueia acesso direto pelo DNS cru do ALB (403) e exige Host igual a domain_name"
+  default     = true
+}

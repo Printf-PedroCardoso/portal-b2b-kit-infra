@@ -77,7 +77,7 @@ else
       "net": {
         "measurement": ["bytes_sent", "bytes_recv", "err_in", "err_out"],
         "metrics_collection_interval": 60,
-        "resources": ["*"]
+        "resources": ["ens5", "eth0"]
       }
     }
   }

@@ -4,7 +4,7 @@
 # Valida os requisitos de jurisdicao da Infraestrutura para a banca:
 #   - borda     : Redirect 301, HTTPS, Balanceamento app1/app2, 9 APIs, 7 Fronts, JWKS
 #   - ratelimit : Rate limiting 100 req/s burst 50 (429) e limite de payload 1MB (413)
-#   - redpanda  : Cluster 3 brokers (2+1), recusa sem TLS, 29 topicos + 9 DLTs RF=3, BACKWARD
+#   - redpanda  : Cluster 3 brokers (2+1), recusa sem TLS, 30 topicos + 9 DLTs RF=3, BACKWARD
 #   - seguranca : SGs sem porta 22/0.0.0.0, RDS Multi-AZ, rotacao 90d, .env sem DB_ADMIN, ECR
 #   - failover  : Demo controlada parando gateway na app1 e provando 0 erros 5xx via app2
 #   - all       : Executa borda + redpanda + seguranca + ratelimit em sequencia
@@ -255,7 +255,7 @@ PY
 test_redpanda() {
   echo ""
   echo "========================================================================"
-  echo "  TESTE 3 — REDPANDA 3 NOS (2+1), TLS/SASL, 29 TOPICOS RF=3 E BACKWARD"
+  echo "  TESTE 3 — REDPANDA 3 NOS (2+1), TLS/SASL, 30 TOPICOS RF=3 E BACKWARD"
   echo "  Requisitos: RFI-07, RNF-20, RNF-42, RNF-43, CT-E07, CT-E09, CA-04, CA-05"
   echo "========================================================================"
 
@@ -311,10 +311,10 @@ echo "SCHEMA_REGISTRY=${SR}"
     log_fail "Conexao sem TLS na porta 19092 NAO foi recusada!"
   fi
 
-  if [[ -n "${total}" && "${rf3}" == "${total}" && "${total}" -ge 38 ]]; then
-    log_pass "Topicos verificados: ${rf3}/${total} com RF=3 e quorum Raft 2/3 (29 oficiais + 9 DLTs)"
+  if [[ -n "${total}" && "${rf3}" == "${total}" && "${total}" -ge 39 ]]; then
+    log_pass "Topicos verificados: ${rf3}/${total} com RF=3 e quorum Raft 2/3 (30 oficiais + 9 DLTs)"
   else
-    log_fail "Topicos com RF=3: ${rf3:-0}/${total:-0} (esperado >= 38)"
+    log_fail "Topicos com RF=3: ${rf3:-0}/${total:-0} (esperado >= 39)"
   fi
 
   if [[ "${max_bytes}" == "262144" && "${ret_ms}" == "604800000" && "${dlt_ret_ms}" == "1209600000" ]]; then

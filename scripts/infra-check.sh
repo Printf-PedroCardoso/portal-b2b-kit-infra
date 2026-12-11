@@ -33,7 +33,11 @@ if command -v terraform >/dev/null 2>&1; then
     fail "INF-11: terraform fmt -check encontrou arquivos fora do padrão"
   fi
   for env in integracao hml prod; do
-    if (cd "terraform/envs/${env}" && terraform validate >/dev/null 2>&1); then
+    if (
+      cd "terraform/envs/${env}" && \
+      { [[ -d .terraform ]] || terraform init -backend=false -input=false >/dev/null 2>&1; } && \
+      terraform validate >/dev/null 2>&1
+    ); then
       ok "INF-11: terraform validate passou em envs/${env}"
     else
       fail "INF-11: terraform validate falhou em envs/${env}"

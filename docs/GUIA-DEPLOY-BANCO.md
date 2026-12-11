@@ -16,8 +16,8 @@ Este guia explica como a equipe de Banco de Dados gerencia e aplica alterações
        002_alter_empresa_add_campo.sql
      ```
 3. **Validação automática (CI) + Aplicação no RDS (CD):**
-   * Ao abrir **Pull Request** ou dar **`git push` na `main`** alterando `migrations/**`, o GitHub Actions primeiro testa todos os scripts do zero em um container `postgres:17.6-alpine`.
-   * Se a validação passar e o evento for `push` na `main` (ou execução manual), o workflow aplica automaticamente apenas as migrations novas no Amazon RDS e reaplica as permissões (`GRANT`) para os 9 microsserviços (`svc_*`).
+   * Ao abrir **Pull Request** ou dar **`git push` na `main`** alterando `01_estrutura.sql`, `02_carga_perfis.sql` ou `migrations/**`, o GitHub Actions primeiro testa todos os scripts do zero em um container `postgres:17.6-alpine`.
+   * Se a validação passar e o evento for `push` na `main` (ou execução manual), o workflow aplica automaticamente apenas as migrations novas no Amazon RDS e reaplica as permissões (`GRANT`) para os 9 microsserviços (`svc_*`), preservando as permissões por coluna das tabelas com Row-Level Security (`RLS`).
 
 ---
 

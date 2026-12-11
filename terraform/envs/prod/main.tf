@@ -94,16 +94,17 @@ moved {
 
 # 5. Módulo do Application Load Balancer & WAF
 module "alb" {
-  source            = "../../modules/alb"
-  environment       = local.environment
-  project_name      = var.project_name
-  vpc_id            = module.network.vpc_id
-  public_subnet_ids = module.network.public_subnet_ids
-  security_group_id = module.security.alb_security_group_id
-  domain_name       = var.domain_name
-  route53_zone_id   = var.route53_zone_id
-  certificate_arn   = var.certificate_arn
-  tags              = local.standard_tags
+  source              = "../../modules/alb"
+  environment         = local.environment
+  project_name        = var.project_name
+  vpc_id              = module.network.vpc_id
+  public_subnet_ids   = module.network.public_subnet_ids
+  security_group_id   = module.security.alb_security_group_id
+  domain_name         = var.domain_name
+  route53_zone_id     = var.route53_zone_id
+  certificate_arn     = var.certificate_arn
+  enforce_host_header = var.enforce_host_header
+  tags                = local.standard_tags
 }
 
 # 6. Módulo de Computação: Aplicações Ativo-Ativo (app1 e app2)
@@ -111,6 +112,7 @@ module "compute_app" {
   source                = "../../modules/compute_app"
   environment           = local.environment
   project_name          = var.project_name
+  ami_id                = var.ami_id
   subnet_ids            = module.network.private_app_subnet_ids
   security_group_ids    = [module.security.app_security_group_id]
   iam_instance_profile  = module.security.ec2_instance_profile_name
@@ -124,6 +126,7 @@ module "compute_msg" {
   source                = "../../modules/compute_msg"
   environment           = local.environment
   project_name          = var.project_name
+  ami_id                = var.ami_id
   subnet_id             = module.network.private_msg_subnet_id
   security_group_ids    = [module.security.msg_security_group_id]
   iam_instance_profile  = module.security.ec2_instance_profile_name

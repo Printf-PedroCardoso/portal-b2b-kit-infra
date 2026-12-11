@@ -107,7 +107,7 @@ Esta seção aplica-se aos grupos de **Autenticação**, **Fornecimento e Produt
 ### 4.1 Padrão de Endpoints REST
 - Todas as rotas de negócio devem obrigatoriamente iniciar com o prefixo versionado: `/api/v1/<servico>`.
   - Exemplo: `POST /api/v1/demandas`, `GET /api/v1/produtos`, `POST /api/v1/negociacoes/{id}/lances`.
-  - Para o `usuarios-service` (Identity-Service), o Gateway roteia `/api/v1/usuarios`, `/api/v1/auth/`, `/api/v1/tenants`, `/api/v1/users/` e `/.well-known/jwks.json`.
+  - Para o `usuarios-service` (Identity-Service), o Gateway roteia `/api/v1/usuarios`, `/api/v1/auth/`, `/api/v1/tenants`, `/api/v1/users/`, `/api/v1/economic-groups`, `/api/v1/platform/` e `/.well-known/jwks.json`.
 - **Nenhum serviço deve expor rotas fora de `/api/v1/`**, exceto endpoints técnicos (`/health`, `/health/live`, `/health/ready`, `/version`, `/metrics`, `/docs`, `/openapi.json` e `/.well-known/jwks.json` no Identity-Service).
 
 ### 4.2 Endpoints Técnicos Obrigatórios em TODAS as APIs

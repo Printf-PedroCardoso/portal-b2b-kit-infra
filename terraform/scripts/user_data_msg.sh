@@ -8,11 +8,11 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-echo "==> [1/6] Atualizando repositórios e sistema operacional..."
+echo "==> [1/9] Atualizando repositórios e sistema operacional..."
 apt-get update -y
 apt-get upgrade -y
 
-echo "==> [2/6] Instalando dependências, chrony e unattended-upgrades..."
+echo "==> [2/9] Instalando dependências, chrony e unattended-upgrades..."
 apt-get install -y \
   apt-transport-https \
   ca-certificates \
@@ -32,7 +32,7 @@ systemctl restart chrony
 systemctl enable unattended-upgrades
 systemctl restart unattended-upgrades
 
-echo "==> [3/6] Instalando AWS CLI v2..."
+echo "==> [3/9] Instalando AWS CLI v2..."
 if ! command -v aws &> /dev/null; then
   curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
   unzip -q /tmp/awscliv2.zip -d /tmp
@@ -40,7 +40,7 @@ if ! command -v aws &> /dev/null; then
   rm -rf /tmp/aws /tmp/awscliv2.zip
 fi
 
-echo "==> [4/6] Instalando Docker Engine..."
+echo "==> [4/9] Instalando Docker Engine..."
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 chmod a+r /etc/apt/keyrings/docker.gpg
@@ -56,11 +56,11 @@ systemctl enable docker
 systemctl start docker
 usermod -aG docker ubuntu
 
-echo "==> [5/6] Instalando utilitário rpk (Redpanda CLI) oficial..."
+echo "==> [5/9] Instalando utilitário rpk (Redpanda CLI) oficial..."
 curl -fsSL https://packages.redpanda.com/redpanda/install.sh | bash || true
 apt-get install -y redpanda-rpk || true
 
-echo "==> [6/6] Ajustando otimizações de kernel para Redpanda e Redis..."
+echo "==> [6/9] Ajustando otimizações de kernel para Redpanda e Redis..."
 sysctl -w vm.max_map_count=262144 || true
 sysctl -w fs.file-max=500000 || true
 sysctl -w vm.overcommit_memory=1 || true
@@ -125,7 +125,7 @@ cat <<'CWEOF' > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.jso
       "net": {
         "measurement": ["bytes_sent", "bytes_recv", "err_in", "err_out"],
         "metrics_collection_interval": 60,
-        "resources": ["*"]
+        "resources": ["ens5", "eth0"]
       }
     }
   }

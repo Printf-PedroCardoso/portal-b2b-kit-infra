@@ -39,7 +39,11 @@ resource "aws_kms_key" "logs" {
         Resource = "*"
         Condition = {
           ArnLike = {
-            "kms:EncryptionContext:aws:logs:arn" = "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/ec2/${var.project_name}/${var.environment}/*"
+            "kms:EncryptionContext:aws:logs:arn" = [
+              "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/ec2/${var.project_name}/${var.environment}/*",
+              "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/rds/instance/${var.project_name}-${var.environment}-rds/*",
+              "arn:aws:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.project_name}-${var.environment}-*"
+            ]
           }
         }
       }
@@ -72,6 +76,33 @@ resource "aws_cloudwatch_log_group" "redpanda" {
     var.tags,
     {
       Name = "${var.project_name}-${var.environment}-redpanda-logs"
+    }
+  )
+}
+
+resource "aws_cloudwatch_log_group" "rds_postgresql" {
+  count             = var.enable_rds_alarm ? 1 : 0
+  name              = "/aws/rds/instance/${var.project_name}-${var.environment}-rds/postgresql"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = aws_kms_key.logs.arn
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-${var.environment}-rds-postgresql-logs"
+    }
+  )
+}
+
+resource "aws_cloudwatch_log_group" "rds_rotator_lambda" {
+  name              = "/aws/lambda/${var.project_name}-${var.environment}-rds-rotator"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = aws_kms_key.logs.arn
+
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.project_name}-${var.environment}-rds-rotator-logs"
     }
   )
 }
@@ -131,6 +162,7 @@ resource "aws_cloudwatch_metric_alarm" "kafka_consumer_lag" {
   threshold           = 1000
   alarm_description   = "Alerta se o atraso de consumo de eventos exceder 1000 mensagens por 2 minutos"
   alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
 
   tags = var.tags
 }

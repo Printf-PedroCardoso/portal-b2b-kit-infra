@@ -69,3 +69,15 @@ variable "app_instance_type" {
   description = "Tipo das instancias EC2 de aplicacao em HML (padrao t3.large; ajustavel se a conta tiver cota de vCPU limitada)"
   default     = "t3.large"
 }
+
+variable "ami_id" {
+  type        = string
+  description = "AMI fixa opcional do Ubuntu 22.04 LTS (vazio = busca dinamica via SSM Parameter Store)"
+  default     = ""
+}
+
+variable "enforce_host_header" {
+  type        = bool
+  description = "Se true, bloqueia acesso direto pelo DNS cru do ALB (403) e exige Host igual a domain_name"
+  default     = false
+}

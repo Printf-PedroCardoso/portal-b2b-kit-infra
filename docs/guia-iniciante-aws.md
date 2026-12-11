@@ -228,8 +228,8 @@ terraform validate
 ```bash
 terraform plan
 ```
-O Terraform informará algo como:
-`Plan: 35 to add, 0 to change, 0 to destroy.`
+O Terraform informará o resumo dos recursos a criar (mais de 100 recursos incluindo VPC, 7 subnets, SGs, ALB, WAF, 3 EC2, RDS Multi-AZ, 5 segredos + Lambda de rotação, 18 repositórios ECR + lifecycle policies, CloudWatch, Budgets e Scheduler), por exemplo:
+`Plan: 100+ to add, 0 to change, 0 to destroy.`
 
 ### Passo 6: Aplicar a criação na AWS
 ```bash
@@ -239,10 +239,10 @@ O terminal solicitará:
 `Do you want to perform these actions?`  
 Digite: `yes` e pressione Enter.
 
-O processo levará entre 5 e 10 minutos (o RDS PostgreSQL 17 é o componente que mais demora; em `integracao` ele nasce com `multi_az = false` para economia de créditos, enquanto em `hml` e `prod` sobe em modo Multi-AZ com replicação síncrona entre duas zonas físicas distintas).
+O processo levará entre 15 e 20 minutos (o RDS PostgreSQL 17 Multi-AZ é o componente que mais demora, pois provisiona primário e standby com replicação síncrona entre duas zonas físicas distintas em `integracao`, `hml` e `prod`).
 
 Ao concluir, você verá a mensagem verde:
-`Apply complete! Resources: 35 added, 0 changed, 0 destroyed.`
+`Apply complete! Resources: 100+ added, 0 changed, 0 destroyed.`
 E os outputs com o endereço do ALB e os IPs privados serão impressos na tela!
 
 ---
@@ -280,7 +280,7 @@ exit
 No Console da AWS, acesse o serviço **RDS** $\rightarrow$ **Databases** $\rightarrow$ selecione `portal-b2b-integracao-rds`.  
 Verifique:
 - **Engine:** PostgreSQL 17
-- **Multi-AZ:** `No` no modo econômico de `integracao` (`Yes` em `hml`/`prod` ou após aplicar o roteiro de [`checklist_producao.txt`](../checklist_producao.txt))
+- **Multi-AZ:** `Yes` (ativo em `integracao`, `hml` e `prod` — primário em `us-east-2a` + standby em `us-east-2b`)
 - **Publicly Accessible:** No (Não)
 - **Status:** Available (Disponível)
 
@@ -292,7 +292,7 @@ O projeto foi rigorosamente desenhado para custar menos de US$ 500 por mês (RES
 
 ### 8.1 Alertas Automáticos com o AWS Budgets (INF-10) e Desligamento Programado
 - O módulo `budgets` provisionado automaticamente pelo Terraform configura um teto de US\$ 500/mês, enviando alertas ao atingir 80% do gasto real (US\$ 400) ou 100% do gasto projetado para `alert_email` e `additional_alert_emails`.
-- No ambiente `integracao`, o módulo `scheduler` (**AWS EventBridge Scheduler**) desliga automaticamente as EC2 e o RDS às **00:00 BRT** e religa o ambiente pela manhã (**09:50–09:58 BRT**, mantendo apenas `app1` ativa em modo econômico). Para pausar ou religar manualmente fora do horário sem destruir o ambiente, use o workflow **Actions → Controle Manual Stop/Start AWS (Integracao)** (`.github/workflows/schedule-stop-start.yml`).
+- No ambiente `integracao`, o módulo `scheduler` (**AWS EventBridge Scheduler**) desliga automaticamente as EC2 e o RDS às **00:00 BRT** e religa o ambiente pela manhã (**09:50 BRT** para RDS + `msg` e **09:58 BRT** para **`app1` + `app2`** em modo ativo-ativo). Para pausar ou religar manualmente fora do horário sem destruir o ambiente, use o workflow **Actions → Controle Manual Stop/Start AWS (Integracao)** (`.github/workflows/schedule-stop-start.yml`).
 
 ### 8.2 A Rotina de "Fim de Expediente" (Como Gastar Praticamente Zero)
 Ao terminar seus testes ou estudos do dia:
@@ -360,7 +360,7 @@ Abaixo listamos as mensagens de erro mais frequentes enfrentadas por quem está 
 - **Solução:**
   1. Aguarde 1 a 2 minutos para que os 9 serviços terminem o boot inicial.
   2. Verifique se o `app_sg` autoriza a porta 8080 vindo do `alb_sg`.
-  3. Conecte via AWS SSM na VM e veja os logs do Nginx: `docker compose logs -f gateway`.
+  3. Conecte via AWS SSM na VM e veja os logs do Nginx: `cd /opt/portal-b2b && docker compose -f docker-compose.aws.yml --env-file .env --env-file .env.tags logs -f gateway`.
 
 ---
 

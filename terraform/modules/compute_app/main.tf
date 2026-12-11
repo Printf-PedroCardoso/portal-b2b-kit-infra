@@ -43,8 +43,9 @@ resource "aws_instance" "app" {
   user_data_replace_on_change = false
 
   metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required" # IMDSv2 obrigatório para segurança reforçada
+    http_endpoint               = "enabled"
+    http_tokens                 = "required" # IMDSv2 obrigatório para segurança reforçada
+    http_put_response_hop_limit = 2          # Necessário para containers Docker (ADOT Collector) obterem credenciais IAM via IMDSv2 (RNF-31, RNF-32)
   }
 
   tags = merge(

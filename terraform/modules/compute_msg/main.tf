@@ -40,8 +40,9 @@ resource "aws_instance" "msg" {
   user_data_replace_on_change = false
 
   metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required"
+    http_endpoint               = "enabled"
+    http_tokens                 = "required" # IMDSv2 obrigatório para segurança reforçada
+    http_put_response_hop_limit = 2          # Permite que containers Docker alcancem o IMDSv2 se necessário
   }
 
   tags = merge(

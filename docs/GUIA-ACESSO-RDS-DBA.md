@@ -66,7 +66,7 @@ aws secretsmanager get-secret-value \
 No JSON retornado:
 - `host`: endereço do RDS
 - `dbname`: `portal_b2b`
-- `admin_user` / `admin_password`: credencial `portal_admin` (`rds_superuser`)
+- `username` / `password`: credencial `portal_admin` (`rds_superuser`) — **sempre use `password`**, pois a Lambda de rotação automática de 90 dias (`RNF-25`) atualiza o campo `password` (e não o campo legado `admin_password`)
 - `ddl_user` / `ddl_password`: credencial `portal_ddl` (migrations)
 - `roles`: senhas das 9 roles de microsserviços (`svc_*`)
 
@@ -134,7 +134,7 @@ Configure uma nova conexão PostgreSQL com:
 | **Port** | `5432` *(ou `15432`, se você abriu o túnel nessa porta)* |
 | **Database** | `portal_b2b` |
 | **Username** | `portal_admin` |
-| **Password** | valor de `admin_password` obtido na Seção 3 |
+| **Password** | valor de `password` (fallback `admin_password`) obtido na Seção 3 |
 | **SSL Mode** | **`require`** *(obrigatório — sem SSL o RDS recusa a conexão)* |
 
 - **No DBeaver:** aba **SSL** → marque **Use SSL** → **SSL mode: `require`**.
@@ -196,14 +196,19 @@ aws rds describe-db-snapshots \
 ```
 
 ### Testar Point-in-Time Recovery / Restore (`RNF-38`, `CA-06`)
-Sempre use um nome começando com **`portal-b2b-integracao-`** para instâncias temporárias de teste:
+Sempre use um nome começando com **`portal-b2b-integracao-`** e passe explicitamente o Security Group do RDS (`--vpc-security-group-ids`) para que o túnel SSM via `app1`/`app2` consiga conectar na porta `5432`:
 ```bash
+RDS_SG_ID=$(aws rds describe-db-instances --region us-east-2 \
+  --db-instance-identifier portal-b2b-integracao-rds \
+  --query "DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId" --output text)
+
 aws rds restore-db-instance-to-point-in-time \
   --region us-east-2 \
   --source-db-instance-identifier portal-b2b-integracao-rds \
   --target-db-instance-identifier portal-b2b-integracao-restore-teste \
   --use-latest-restorable-time \
   --db-subnet-group-name portal-b2b-integracao-dbsubnet-group \
+  --vpc-security-group-ids "$RDS_SG_ID" \
   --no-publicly-accessible
 ```
 Para conectar na instância restaurada, basta apontar o túnel SSM para o endpoint de `portal-b2b-integracao-restore-teste`.  
@@ -222,7 +227,7 @@ aws rds reboot-db-instance \
   --region us-east-2 \
   --db-instance-identifier portal-b2b-integracao-rds
 
-# Reinício forçando failover (quando Multi-AZ estiver habilitado)
+# Reinício forçando failover Multi-AZ (ativo em integracao)
 aws rds reboot-db-instance \
   --region us-east-2 \
   --db-instance-identifier portal-b2b-integracao-rds \
@@ -233,11 +238,11 @@ aws rds reboot-db-instance \
 
 ## 6. Combinados importantes
 
-1. **Horário de funcionamento do ambiente:** a infraestrutura de integração liga automaticamente às **09:50** e desliga às **00:00 (BRT)** para economizar créditos. Para abrir o túnel SSM, `app1` e o RDS precisam estar ligados.
+1. **Horário de funcionamento do ambiente:** a infraestrutura de integração desliga automaticamente às **00:00 (BRT)** e religa pela manhã (**09:50 BRT** para RDS + `msg` e **09:58 BRT** para `app1` e `app2`) para economizar créditos. Para abrir o túnel SSM, `app1`/`app2` e o RDS precisam estar ligados (janela ativa **09:58–00:00 BRT**).
 2. **Evoluções definitivas de schema continuam via Git (`zzMaverick/BDSD`):** use o acesso direto para inspeção, debug, tuning, backups e testes de restauração; toda alteração definitiva de tabelas/colunas/índices deve ser commitada em `migrations/` conforme o [`GUIA-DEPLOY-BANCO.md`](GUIA-DEPLOY-BANCO.md).
 3. **Não altere a senha do `portal_admin` via `ALTER USER`:** os scripts de deploy/migrations e a rotação automática leem a senha do AWS Secrets Manager.
 4. **Instâncias temporárias de restore:** sempre comece o nome com `portal-b2b-integracao-` e **delete logo após validar** para preservar o orçamento mensal da conta.
 5. **Problemas comuns na conexão:**
    - *Erro `no pg_hba.conf entry ... no encryption`:* faltou ativar **`SSL Mode = require`** no cliente SQL.
    - *Erro `Port 5432 is already in use`:* já existe PostgreSQL local rodando na `5432`; abra o túnel em outra porta (ex.: `15432`).
-   - *`APP_ID` vazio ou `TargetNotConnected`:* a EC2 `app1` está parada (fora do horário 09:50–00:00 BRT) — avise a equipe de Infra se precisar ligar fora do horário.
+   - *`APP_ID` vazio ou `TargetNotConnected`:* as EC2 `app1`/`app2` estão paradas (fora do horário 09:58–00:00 BRT) — avise a equipe de Infra se precisar ligar fora do horário.

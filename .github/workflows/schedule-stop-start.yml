@@ -2,8 +2,8 @@
 # Controle Manual de Energia AWS (Start/Stop sob demanda)
 # Para e inicia as EC2 (app1, app2, msg) e o RDS do ambiente de integracao
 # via aba Actions -> Run workflow.
-# O agendamento automatico (00:00 stop / 09:50 start BRT) e gerenciado pelo
-# AWS EventBridge Scheduler (terraform/modules/scheduler).
+# O agendamento automatico (00:00 stop / 09:50 RDS+msg / 09:58 app1+app2 BRT)
+# e gerenciado pelo AWS EventBridge Scheduler (terraform/modules/scheduler).
 # ==============================================================================
 
 name: Controle Manual Stop/Start AWS (Integracao)
@@ -46,7 +46,7 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Parar EC2 e RDS (00:00 BRT)
+      - name: Parar EC2 e RDS (sob demanda)
         if: steps.decide.outputs.action == 'stop'
         run: |
           echo "==> Buscando EC2 em execucao no ambiente ${ENVIRONMENT}..."
@@ -75,7 +75,7 @@ jobs:
             echo "==> RDS nao esta em estado 'available' (${RDS_STATUS}); pulando stop."
           fi
 
-      - name: Iniciar RDS e EC2 na ordem correta (09:50 BRT)
+      - name: Iniciar RDS e EC2 na ordem correta (sob demanda)
         if: steps.decide.outputs.action == 'start'
         run: |
           # 1. Inicia o RDS primeiro (leva ~5 min)
@@ -114,7 +114,7 @@ jobs:
             sleep 30
           done
 
-          # 4. Inicia apenas os nos de aplicacao ativos (padrao: app1; app2 fica parada para economia)
+          # 4. Inicia os nos de aplicacao configurados em ACTIVE_APP_NODES (ativo-ativo: app1 + app2 - INF-04)
           APP_IDS=$(aws ec2 describe-instances \
             --filters "Name=tag:Ambiente,Values=${ENVIRONMENT}" "Name=tag:Role,Values=Application" "Name=tag:Node,Values=${ACTIVE_APP_NODES}" "Name=instance-state-name,Values=stopped" \
             --query "Reservations[].Instances[].InstanceId" \

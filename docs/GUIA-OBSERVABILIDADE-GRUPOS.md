@@ -17,7 +17,7 @@ Ao fazer deploy da sua imagem no ECR (conforme `docs/GUIA-DEPLOY-GRUPOS.md`), o 
 | **Scraping de Métricas** (`RNF-31`) | Sidecar **ADOT Collector** faz scrape automático de `GET /metrics` na porta do seu serviço a cada 60s e publica em `PortalB2B/<env>`. | CloudWatch → Metrics → `PortalB2B/<env>` |
 | **Tracing Distribuído** (`RNF-32`) | Sidecar **ADOT Collector** escuta OTLP em `http://adot-collector:4318` (HTTP) e `4317` (gRPC) e exporta traces para o **AWS X-Ray**. | CloudWatch → X-Ray traces → Service map |
 | **Variáveis de Ambiente** | Já injetadas automaticamente no container: `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://adot-collector:4318`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `ENVIRONMENT`. | `docker-compose.aws.yml` |
-| **Alertas** (`RNF-35`) | Alarmes automáticos para `UnhealthyHostCount >= 1`, `DatabaseConnections > 80` e `ConsumerLag > 1000` conectados ao SNS. | CloudWatch → Alarms |
+| **Alertas** (`RNF-35`) | Alarmes automáticos para `UnHealthyHostCount >= 1`, `DatabaseConnections > 80` e `ConsumerLag > 1000` conectados ao SNS. | CloudWatch → Alarms |
 
 ---
 
@@ -48,8 +48,8 @@ Formato mínimo esperado de cada linha de log:
 ### Ajuste 2 — Endpoint `GET /metrics` em formato Prometheus (`RNF-31`)
 
 O ADOT Collector coleta `GET http://<seu-servico>:<sua-porta>/metrics` a cada 60s. O endpoint **não pode ser mockado** — deve expor métricas reais de:
-- **Contagem de requisições e erros por rota:** `http_requests_total` com labels `service`, `method`, `path`, `status_code`.
-- **Histograma de latência por rota:** `http_request_duration_seconds` com labels `service`, `method`, `path`.
+- **Contagem de requisições e erros por rota:** `http_requests_total` com labels `service`, `method`, `path`, `status_code` *(no CloudWatch EMF são exportadas as dimensões `service`, `path` e `status_code` para controle de cardinalidade)*.
+- **Histograma de latência por rota:** `http_request_duration_seconds` com labels `service`, `method`, `path` *(no CloudWatch EMF: `service` e `path`)*.
 
 > **Atenção à cardinalidade:** use sempre o template da rota (ex.: `/api/v1/pedidos/{id}`) no label `path`, nunca o UUID bruto.
 

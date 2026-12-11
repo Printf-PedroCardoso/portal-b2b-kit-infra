@@ -1,6 +1,6 @@
 # 01. ARQUITETURA DE REFERÊNCIA AWS — PORTAL B2B DISTRIBUÍDO
-**Versão:** 1.0  
-**Data:** 2026-10-22  
+**Versão:** 1.1  
+**Data:** 2026-12-10  
 **Status:** Aprovado para Implementação e Validação  
 **Ambiente Alvo:** AWS (`us-east-2` — Ohio, conforme restrição de SCP da conta AWS; mesma tabela de preços de `us-east-1`)  
 **Autor:** Arquiteto(a) de Nuvem Sênior (AWS / DevOps / Sistemas Distribuídos)
@@ -14,7 +14,7 @@ O **Portal B2B Distribuído** é uma plataforma corporativa projetada para conec
 ### 1.1 Objetivos Arquiteturais
 - **Desacoplamento e Assincronismo:** Comunicação inter-serviços baseada em eventos Kafka através do cluster Redpanda, eliminando acoplamento temporal e chamadas síncronas em cascata.
 - **Alta Disponibilidade e Resiliência:** Arquitetura ativa-ativa com distribuição em múltiplas Zonas de Disponibilidade (Multi-AZ) na AWS, suportando falhas isoladas de instâncias de aplicação, nós de mensageria ou banco de dados sem indisponibilidade de serviço.
-- **Segurança em Profundidade:** Ausência total de acesso administrativo direto via SSH (porta 22 bloqueada), isolamento estrito de rede em sub-redes privadas, segregação de banco por schemas e roles DML de privilégio mínimo, inspeção WAF na borda e gestão centralizada de segredos via AWS Secrets Manager.
+- **Segurança em Profundidade:** Ausência total de acesso administrativo direto via SSH (porta 22 bloqueada), isolamento estrito de rede em sub-redes privadas, segregação de banco por roles DML de privilégio mínimo (`svc_*`) com isolamento lógico por domínio, inspeção WAF na borda e gestão centralizada de segredos via AWS Secrets Manager.
 - **Eficiência Financeira:** Conformidade estrita com o teto orçamentário mensal de US$ 500 para ambientes ativos em `us-east-2` (mesma tabela de preços de `us-east-1`).
 
 ### 1.2 Atores e Domínios do Sistema
@@ -204,7 +204,7 @@ sequenceDiagram
 - **Contexto:** A especificação exige hospedar 9 microsserviços, 7 front-ends estáticos, gateways locais e 1 broker Redpanda por VM, dentro do orçamento estrito de US$ 500/mês (RES-03).
 - **Alternativas Consideradas:**
   1. *Amazon EKS:* Custo fixo do control plane (~US$ 73/mês) mais overhead de nodes gerenciados e complexidade de operadores Kafka/Redpanda excederiam o orçamento e a capacidade de 16 GB/4 vCPU do ambiente de desenvolvimento.
-  2. *Amazon ECS com Fargate:* Custo elevado por vCPU/hora ao manter ~27 containers ativos ininterruptamente em 2 AZs (estimado em > US$ 400 apenas em computação Fargate).
+  2. *Amazon ECS com Fargate:* Custo elevado por vCPU/hora ao manter 14 containers por EC2 (`28` nas 2 AZs + mensageria) ativos ininterruptamente em 2 AZs (estimado em > US$ 400 apenas em computação Fargate).
   3. *Docker Compose em EC2 Ubuntu 22.04 LTS:* Menor custo fixo, paridade total entre ambiente local e AWS, orquestração declarativa simples e compatibilidade nativa com a infraestrutura documentada.
 - **Decisão:** Adotar Docker Compose plugin em instâncias EC2 Ubuntu 22.04 LTS.
 - **Consequências:** Requer scripts dedicados para orquestração de deploy, health checking e rolling updates (`scripts/rolling_update.sh`).
@@ -233,7 +233,7 @@ sequenceDiagram
   1. *PostgreSQL autogerenciado em EC2 com Patroni/streaming:* Exigiria complexidade operacional adicional, configuração manual de testemunha e manutenção de rotinas de backup.
   2. *Amazon Aurora PostgreSQL:* Custo por I/O e instância mínima mais elevado.
   3. *Amazon RDS PostgreSQL 17 Multi-AZ:* Provisionamento gerenciado com 1 nó primário e 1 nó standby síncrono em AZs distintas, failover automático transparente (comutação de DNS em ~30-60 s), point-in-time recovery nativo e zero perda de dados confirmados.
-- **Decisão:** Adotar RDS PostgreSQL 17 Multi-AZ (`db.t4g.medium`, `engine_version = "17"`, parameter group `postgres17` com `rds.force_ssl = 1`). *(No ambiente econômico de `integracao`, `multi_az = false` durante desenvolvimento; em `hml` e `prod`, `multi_az = true` por padrão.)*
+- **Decisão:** Adotar RDS PostgreSQL 17 Multi-AZ (`db.t4g.medium`, `engine_version = "17"`, parameter group `postgres17` com `rds.force_ssl = 1`), com `multi_az = true` ativo nos 3 ambientes (`integracao`, `hml` e `prod`).
 
 ### ADR-05: Modelo de Dados e Governança — Banco Lógico Único (`BDSD`) com Roles DML Dedicadas
 - **Status:** Aprovado e Atualizado (Conforme D-02, RFI-08, RFI-09.1 a RFI-09.3 e integração com [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD))
@@ -295,9 +295,9 @@ A tabela abaixo estabelece o mapeamento rastreável entre os identificadores do 
 
 ### 5.1 Isolamento de Rede e Regras de Security Group
 A estratégia de segurança de rede adota a política de "zero confiança" (*zero trust*) interna:
-- **Camada Pública (ALB):** O `alb_sg` aceita exclusivamente tráfego de entrada nas portas 80 e 443 originado da internet (`0.0.0.0/0`). O tráfego de saída é restrito às portas 8080 das instâncias de aplicação.
-- **Camada de Aplicação (`app_sg`):** Não possui endereço IP público. O tráfego de entrada na porta 8080 é restrito à origem do `alb_sg`. Comunicação inter-broker e inter-serviços na porta 19092 é permitida exclusivamente entre `app_sg` e `msg_sg`. Tráfego de saída é liberado via NAT Gateway apenas para serviços AWS e atualizações de pacotes.
-- **Camada de Mensageria (`msg_sg`):** Aceita conexões nas portas 19092 (Kafka/Redpanda), 18081 (Schema Registry) e 6379 (Redis compartilhado para denylist do Identity-Service) unicamente originadas do `app_sg`.
+- **Camada Pública (ALB):** O `alb_sg` aceita exclusivamente tráfego de entrada nas portas 80 e 443 originado da internet (`0.0.0.0/0`), com saída liberada para comunicação com o target group interno na porta 8080 (`app_sg`).
+- **Camada de Aplicação (`app_sg`):** Não possui endereço IP público. O tráfego de entrada na porta 8080 é restrito à origem do `alb_sg`. Comunicação inter-broker e Schema Registry nas portas explícitas `19092`, `18081` e Raft `33145` é permitida exclusivamente entre `app_sg` e `msg_sg`. Tráfego de saída é liberado via NAT Gateway para serviços AWS e atualizações de pacotes.
+- **Camada de Mensageria (`msg_sg`):** Aceita conexões nas portas `19092` (Kafka/Redpanda), `18081` (Schema Registry), `33145` (Raft RPC do cluster 2+1) e `6379` (Redis compartilhado para denylist do Identity-Service) unicamente originadas do `app_sg`.
 - **Camada de Dados (`rds_sg`):** Bloqueia categoricamente qualquer conexão externa. Aceita conexões na porta 5432 unicamente originadas das instâncias com o `app_sg`.
 - **Eliminação da Porta 22:** Nenhuma regra de Security Group autoriza a porta 22 (SSH). Todo o gerenciamento de instâncias ocorre por túnel TLS via AWS Systems Manager.
 
@@ -311,7 +311,7 @@ A estratégia de segurança de rede adota a política de "zero confiança" (*zer
 
 ### 5.3 Criptografia em Repouso e em Trânsito
 - **Em Repouso:** Volumes EBS raiz e de dados utilizam criptografia `gp3` gerenciada por chave AWS KMS. A instância RDS PostgreSQL utiliza criptografia de armazenamento via KMS. Os Log Groups do CloudWatch possuem criptografia KMS ativada com *key policy* explícita autorizando o serviço `logs.<região>.amazonaws.com`.
-- **Em Trânsito:** O tráfego externo cliente-ALB utiliza TLS 1.2 ou 1.3 obrigatório com cipher suites seguras. A comunicação das aplicações com o RDS exige `sslmode=require` (`rds.force_ssl = 1`). O tráfego entre brokers Redpanda e clientes Kafka utiliza TLS e `SASL/SCRAM-SHA-256` na PoC local e nos clusters 2+1 configurados via `scripts/aws-setup-redpanda-cluster.sh` (em `integracao` inicial, o modo padrão de `aws-sync-env.sh` permanece `PLAINTEXT` nó único até a ativação do checklist de produção).
+- **Em Trânsito:** O tráfego externo cliente-ALB utiliza TLS 1.2 ou 1.3 obrigatório com cipher suites seguras. A comunicação das aplicações com o RDS exige `sslmode=require` (`rds.force_ssl = 1`). O tráfego entre brokers Redpanda e clientes Kafka utiliza TLS e `SASL/SCRAM-SHA-256` na PoC local e nos clusters AWS 2+1 configurados via `scripts/aws-setup-redpanda-cluster.sh` (ativo em `integracao`).
 
 ### 5.4 Proteção de Ferramentas Administrativas
 Ferramentas de suporte operacional (PgAdmin, Kafka UI, Uptime Kuma) são configuradas nos nós EC2 para escuta restrita em `127.0.0.1` (loopback), protegidas por senhas fortes. O acesso de desenvolvedores e DBAs é efetuado através de encaminhamento de portas criptografado via AWS CLI:
@@ -322,7 +322,7 @@ aws ssm start-session --target <instance-id> \
 ```
 
 ### 5.5 Conformidade com a LGPD (Lei Geral de Proteção de Dados)
-- **Minimização de Dados:** Apenas nome e e-mail corporativo de usuários são armazenados no schema `usuarios`.
+- **Minimização de Dados:** Apenas nome e e-mail corporativo de usuários são armazenados nas tabelas do domínio de usuários (`usuarios-service`).
 - **Sanitização de Logs:** Filtros no formatador JSON de logs suprimem senhas, tokens de autorização e e-mails de clientes.
 - **Anonimização:** O `usuarios-service` implementa o endpoint `POST /api/v1/usuarios/{id}/anonimizar`, que substitui dados pessoais por identificadores irreconhecíveis (*hash* irreversível), preservando a consistência transacional do histórico de compras.
 - **Tratamento Geográfico:** Em ambiente de homologação/PoC na região `us-east-2` (Ohio), utilizam-se dados puramente sintéticos (conforme D-08).
@@ -351,7 +351,7 @@ flowchart LR
   subgraph CloudWatchUnified["Amazon CloudWatch & X-Ray"]
     CW_Agent["CloudWatch Agent + Sidecar ADOT\n(Métricas EC2 / Prometheus EMF / OTLP)"]
     CW_Logs["CloudWatch Logs Group\n(Retenção: 30 dias criptografados)"]
-    CW_Alarms["CloudWatch Alarms\n- CPU > 80%\n- Kafka Lag > 1000\n- Status RDS Replica"]
+    CW_Alarms["CloudWatch Alarms\n- UnHealthyHostCount >= 1\n- ConsumerLag > 1000\n- DatabaseConnections > 80"]
     XRay["AWS X-Ray\n(Rastreamento Distribuído)"]
     SNS["Amazon SNS\n(Notificação por E-mail)"]
   end
@@ -378,7 +378,7 @@ flowchart LR
     "aggregateId": "ped-99812"
   }
   ```
-- **Rastreamento por Correlation ID:** O cabeçalho `X-Correlation-Id` é validado ou gerado na camada de borda pelo Nginx e propagado por todos os microsserviços através de chamadas HTTP e no cabeçalho do envelope de eventos Kafka.
+- **Rastreamento por Correlation ID:** O cabeçalho `X-Correlation-Id` é validado ou gerado na camada de borda pelo Nginx e propagado por todos os microsserviços através de chamadas HTTP e no campo `correlationId` do envelope JSON de eventos Kafka (enquanto o contexto W3C `traceparent` é propagado como cabeçalho Kafka).
 - **Retenção:** 30 dias obrigatórios em AWS CloudWatch Log Groups com KMS (RNF-36).
 
 ### 6.2 Métricas e Alarmes Críticos
@@ -427,20 +427,29 @@ flowchart TD
    terraform apply -target=module.network -target=module.security -target=module.secrets -auto-approve
    ```
 3. **Restauração e Verificação do Banco de Dados:**
-   - Se o RDS original estiver corrompido, executar a restauração a partir do último snapshot ou Point-in-Time Recovery:
+   - Se o RDS original estiver corrompido, executar a restauração a partir do último snapshot ou Point-in-Time Recovery (passando o Security Group do RDS para permitir acesso das EC2 de aplicação):
      ```bash
+     RDS_SG_ID=$(aws rds describe-db-instances --region us-east-2 \
+       --db-instance-identifier portal-b2b-<env>-rds \
+       --query "DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId" --output text)
+
      aws rds restore-db-instance-to-point-in-time \
-       --source-db-instance-identifier portal-b2b-rds \
-       --target-db-instance-identifier portal-b2b-rds-restored \
+       --region us-east-2 \
+       --source-db-instance-identifier portal-b2b-<env>-rds \
+       --target-db-instance-identifier portal-b2b-<env>-rds-restored \
        --restore-time $(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ) \
-       --db-subnet-group-name portal-b2b-dbsubnet
+       --db-subnet-group-name portal-b2b-<env>-dbsubnet-group \
+       --vpc-security-group-ids "$RDS_SG_ID" \
+       --no-publicly-accessible
      ```
-   - Validar a integridade das tabelas e roles executando consulta de contagem em `pg-primary`.
+   - Validar a integridade das tabelas e roles executando consulta de contagem no endpoint do RDS restaurado (via túnel SSM).
 4. **Restauração do Cluster de Mensageria:**
    - Inicializar as instâncias EC2 de mensageria e aplicação.
-   - Verificar a formação do quórum de 3 nós:
+   - Verificar a formação do quórum de 3 nós (com TLS + SASL/SCRAM-SHA-256):
      ```bash
-     rpk cluster info --brokers localhost:19092
+     rpk cluster info --brokers <MSG_PRIVATE_IP>:19092 \
+       --tls-enabled --tls-truststore /opt/portal-b2b/certs/redpanda/ca.crt \
+       --user admin --password '<SENHA_SECRETS_MANAGER>' --sasl-mechanism SCRAM-SHA-256
      ```
    - Executar o job de criação e verificação dos **30 tópicos oficiais** (15 de negócio de `CT-E09` + 15 extensões documentadas em `CONTRACTS.md`) com fator de replicação 3, `min.insync.replicas=2`, `max.message.bytes=262144`, Schema Registry em modo `BACKWARD` e TLS + SASL/SCRAM-SHA-256 via `scripts/aws-setup-redpanda-cluster.sh` e `scripts/init_topics.sh`, além de validar o serviço Redis (`6379`) na instância `compute_msg`.
 5. **Deploy das Aplicações e Migrações:**
@@ -476,7 +485,7 @@ Para comprovar objetivamente o requisito **RNF-37 (RTO ≤ 60 min)** em ambiente
 ./scripts/aws-rto-exercise.sh --env hml --mode full-env --operator "Pedro Cardoso da Mata"
 ```
 
-> **Status de execução do exercício:** a automação e o protocolo estão prontos; o relatório `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` é gerado automaticamente com timestamps reais no momento da execução em `hml` (sem timestamps simulados).
+> **Status de execução do exercício:** **CONCLUÍDO E APROVADO** em `2026-12-07` no ambiente `hml` (modo `full-env`), com RTO total bruto medido de **51,60 minutos** (≤ 60 min — tempo líquido de provisionamento automatizado ~25 min). Evidência completa com timestamps UTC reais em [`docs/EVIDENCIA-EXERCICIO-RTO-hml.md`](EVIDENCIA-EXERCICIO-RTO-hml.md).
 
 #### Registro Formal de Decisões e Desvios Técnicos (`R6`, Seção 14):
 - **Região AWS `us-east-2` vs `us-east-1` (`RES-02`):** adotada `us-east-2` (Ohio) por restrição de SCP da conta AWS acadêmica, preservando a mesma tabela de preços de `us-east-1` e o orçamento de US$ 500/mês.
@@ -506,7 +515,7 @@ A estimativa considera operação contínua (730 horas/mês) na região `us-east
 | **Amazon CloudWatch** | Logs ingeridos (10 GB) + Métricas + Alarmes | Diversos | US$ 0,50/GB logs + US$ 0,10/alarme | US$ 12,00 | 30 dias de retenção com expiração automática. |
 | **AWS WAF** | Web ACL + 2 Regras Gerenciadas + Requisições | 1 Web ACL | US$ 5,00 (ACL) + US$ 2,00 (regras) + US$ 6,00 | US$ 13,00 | Inspeção na borda contra injeções e bots. |
 | **Amazon Route 53** | Hosted Zone pública + Consultas DNS | 1 | US$ 0,50 / zona | US$ 1,50 | Roteamento do domínio para o ALB. |
-| **Amazon ECR** | Armazenamento de imagens de containers | 20 GB | US$ 0,10 / GB | US$ 2,00 | 9 serviços + 7 front-ends compilados. |
+| **Amazon ECR** | Armazenamento de imagens de containers (18 repositórios) | 20 GB | US$ 0,10 / GB | US$ 2,00 | `gateway`, `frontends`, 9 serviços e 7 repositórios `frontend-*` (`IMMUTABLE` + `scan_on_push`). |
 | **Transferência de Dados** | Egress para a Internet | 100 GB | US$ 0,09 / GB | US$ 9,00 | Volume médio de tráfego de saída. |
 | **TOTAL ESTIMADO** | | | | **US$ 421,40** | **Margem de segurança: US$ 78,60 (15,7% abaixo de US$ 500)** |
 
@@ -516,9 +525,9 @@ A estimativa considera operação contínua (730 horas/mês) na região `us-east
 
 | # | Risco Identificado | Severidade | Probabilidade | Impacto | Estratégia de Mitigação Arquitetural |
 |---|---|---|---|---|---|
-| **R-01** | Esgotamento de memória RAM nas EC2 de aplicação com ~27 containers e 1 broker Redpanda (D-17). | Alta | Média | Travamento por OOM (*Out Of Memory*), degradação e reinicialização de containers. | Configuração rigorosa de limites de memória (`mem_limit: 384m`) em cada container Docker Compose; ajuste de swap em EBS; monitoramento contínuo em `hml`. |
+| **R-01** | Esgotamento de memória RAM nas EC2 de aplicação com 14 containers (9 APIs, front-ends consolidados, Gateway, Health-Aggregator, ADOT e 1 broker Redpanda — D-17). | Alta | Média | Travamento por OOM (*Out Of Memory*), degradação e reinicialização de containers. | Configuração rigorosa de limites de memória (`mem_limit`: 96m–384m por serviço e 1024m para Redpanda) no `docker-compose.aws.yml`; monitoramento contínuo no CloudWatch Dashboard. |
 | **R-02** | Esgotamento do limite de conexões do PostgreSQL (limite de 100 conexões simultâneas). | Média | Alta | Erro `too many connections` rejeitando requisições de negócio. | Pool estrito de no máximo 5 conexões por microsserviço (RNF-10). Total teórico máximo: $9 \text{ serviços} \times 2 \text{ instâncias} \times 5 = 90$ conexões. |
-| **R-03** | Assimetria de custos com NAT Gateway duplo em 2 AZs ultrapassando o orçamento de US$ 500. | Alta | Alta | Estouro orçamentário mensal (US$ 500) gerando alertas e bloqueios. | Premissa PA-01: Provisionamento de 1 NAT Gateway centralizado para ambientes não produtivos, mantendo custos em ~US$ 423/mês. |
+| **R-03** | Assimetria de custos com NAT Gateway duplo em 2 AZs ultrapassando o orçamento de US$ 500. | Alta | Alta | Estouro orçamentário mensal (US$ 500) gerando alertas e bloqueios. | Premissa PA-01: Provisionamento de 1 NAT Gateway centralizado para ambientes não produtivos, mantendo custos estimados em US$ 421,40/mês. |
 | **R-04** | Perda de quórum Raft no Redpanda caso duas instâncias sofram indisponibilidade simultânea. | Crítica | Baixa | Indisponibilidade de escrita e leitura de eventos em todos os microsserviços. | Distribuição física dos 3 nós entre `app1` (AZ A), `app2` (AZ B) e `compute_msg` (AZ A dedicada); persistência em discos EBS gp3 desacoplados do ciclo de vida das VMs. |
 | **R-05** | Vazamento de credenciais ou segredos em imagens Docker ou repositórios Git. | Crítica | Baixa | Comprometimento de segurança da infraestrutura de banco e mensageria. | Varredura automatizada com Gitleaks em CI/CD; proibição de credenciais hardcoded; injeção dinâmica via AWS Secrets Manager. |
 | **R-06** | Incompatibilidade de contratos de eventos Kafka entre equipes autônomas. | Média | Média | Falhas de desserialização e mensagens descartadas no DLT. | Schema Registry obrigatório na porta 18081 com política `BACKWARD`; validação de JSON Schema no envelope padronizado antes da publicação. |
@@ -538,7 +547,7 @@ Conforme regras **R1** e **R2**, todas as definições operacionais não explici
 - **PA-07:** Para o quórum Raft do Redpanda, os nós `rp-0` e `rp-1` residem respectivamente nas instâncias `app1` e `app2`, enquanto `rp-2` opera na instância dedicada de mensageria, assegurando fator de replicação 3 e ISR mínimo de 2 (RNF-42).
 - **PA-08:** O banco físico RDS PostgreSQL 17 mantém o banco lógico único `portal_b2b`, inicializado e versionado via [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD) no schema `public` (com migrations incrementais). Cada microsserviço conecta-se com sua credencial DML dedicada (`svc_*`), respeitando o isolamento lógico entre domínios.
 - **PA-09:** A criação e alteração de tabelas e índices é vedada em tempo de execução para os microsserviços, sendo executada exclusivamente pelo pipeline de migrations do `zzMaverick/BDSD` (`scripts/aws-migrate-rds.sh` via SSM na `app1`) e pela role `portal_ddl` (SW-06, RFI-09.2).
-- **PA-10:** A trilha de auditoria (RNF-24) é persistida na tabela `audit_log` contida nos schemas críticos, onde as roles de runtime possuem apenas permissão de `INSERT`, sendo revogados `UPDATE` e `DELETE`.
+- **PA-10:** A trilha de auditoria (RNF-24) é persistida na tabela `audit_log` (gerenciada pelo Grupo de Banco de Dados no `BDSD`), onde as roles de runtime possuem apenas permissão de `INSERT`, sendo revogados `UPDATE` e `DELETE`.
 - **PA-11:** Em ambiente local (PoC), o Application Load Balancer é emulado por um container Nginx de borda escutando em `localhost:8080` (HTTP) e `localhost:8443` (HTTPS autoassinado), distribuindo requisições entre `app1` e `app2` com inserção do cabeçalho `X-Served-By`.
 - **PA-12:** A retenção de logs no CloudWatch é parametrizada em exatamente 30 dias (RNF-36) com descarte automático de eventos antigos.
 - **PA-13:** As regras gerenciadas pelo AWS WAF no ALB englobam `AWSManagedRulesCommonRuleSet` e `AWSManagedRulesKnownBadInputsRuleSet` com contagem e bloqueio ativos.

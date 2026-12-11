@@ -8,7 +8,7 @@
 | **Operador / Líder de Infra** | Pedro Cardoso (Equipe Infraestrutura) |
 | **Início ($T_0$)** | `2026-12-07T14:52:00Z` |
 | **Fim ($T_{\text{fim}}$)** | `2026-12-07T15:43:36Z` |
-| **RTO Medido (Total bruto, incluindo 4 correções de runbook/IaC)** | **51,60 minutos (3096 s)** |
+| **RTO Medido (Total bruto, incluindo 5 correções de runbook/IaC)** | **51,60 minutos (3096 s)** |
 | **Tempo Líquido de Provisionamento Automatizado** | **~25 minutos** (RDS Multi-AZ 17m11s + ALB/EC2/SSM ~8m) |
 | **Meta (RNF-37)** | <= 60 minutos (3600 s) |
 | **Resultado** | **APROVADO (RTO medido = 51,60 min <= 60,00 min — RNF-37 atendido)** |
@@ -55,7 +55,7 @@
 
 ## Melhorias Reais Identificadas e Corrigidas Durante o Exercício (Lições Aprendidas)
 
-Conforme boas práticas de engenharia de confiabilidade, a execução real do exercício revelou e permitiu corrigir 4 pontos no IaC e no script de DR (`scripts/aws-rto-exercise.sh`):
+Conforme boas práticas de engenharia de confiabilidade, a execução real do exercício revelou e permitiu corrigir 5 pontos no IaC e no script de DR (`scripts/aws-rto-exercise.sh`):
 
 1. **Isolamento de ECR em `hml` (`terraform/envs/hml/main.tf`):** adicionada variável `create_ecr = false` para reutilizar os repositórios `portal-b2b/*` compartilhados da conta AWS sem colidir nem remover imagens do ambiente `integracao`.
 2. **Race condition na rotação RDS (`terraform/modules/secrets/main.tf`):** adicionado `depends_on = [aws_secretsmanager_secret_version.database]` em `aws_secretsmanager_secret_rotation.database` para garantir existência da versão `AWSCURRENT` antes de habilitar a rotação em ambientes criados do zero.

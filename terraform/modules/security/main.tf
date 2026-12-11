@@ -85,14 +85,24 @@ resource "aws_security_group_rule" "app_from_alb_http" {
   description              = "Trafego HTTP do gateway reverso recebido exclusivamente do ALB"
 }
 
-resource "aws_security_group_rule" "app_self_redpanda" {
+resource "aws_security_group_rule" "app_self_redpanda_kafka" {
   type              = "ingress"
-  from_port         = 18081
+  from_port         = 19092
   to_port           = 19092
   protocol          = "tcp"
   self              = true
   security_group_id = aws_security_group.app.id
-  description       = "Comunicacao Kafka/Redpanda e Schema Registry entre nos de app"
+  description       = "Comunicacao Kafka/Redpanda (19092) entre nos de app (INF-02)"
+}
+
+resource "aws_security_group_rule" "app_self_redpanda_schema_registry" {
+  type              = "ingress"
+  from_port         = 18081
+  to_port           = 18081
+  protocol          = "tcp"
+  self              = true
+  security_group_id = aws_security_group.app.id
+  description       = "Comunicacao Schema Registry (18081) entre nos de app (INF-02)"
 }
 
 resource "aws_security_group_rule" "app_self_raft" {
@@ -161,15 +171,25 @@ resource "aws_security_group" "msg" {
   )
 }
 
-# Interconexão bidirecional Redpanda: autoriza app_sg a receber conexões do msg_sg
-resource "aws_security_group_rule" "app_from_msg_redpanda" {
+# Interconexão bidirecional Redpanda: autoriza app_sg a receber conexões explícitas do msg_sg (INF-02)
+resource "aws_security_group_rule" "app_from_msg_redpanda_kafka" {
   type                     = "ingress"
-  from_port                = 18081
+  from_port                = 19092
   to_port                  = 19092
   protocol                 = "tcp"
   source_security_group_id = aws_security_group.msg.id
   security_group_id        = aws_security_group.app.id
-  description              = "Comunicacao Kafka/Schema Registry entre brokers originada da EC2 de mensageria"
+  description              = "Comunicacao Kafka/Redpanda (19092) originada da EC2 de mensageria (INF-02)"
+}
+
+resource "aws_security_group_rule" "app_from_msg_redpanda_schema_registry" {
+  type                     = "ingress"
+  from_port                = 18081
+  to_port                  = 18081
+  protocol                 = "tcp"
+  source_security_group_id = aws_security_group.msg.id
+  security_group_id        = aws_security_group.app.id
+  description              = "Comunicacao Schema Registry (18081) originada da EC2 de mensageria (INF-02)"
 }
 
 resource "aws_security_group_rule" "app_from_msg_raft" {

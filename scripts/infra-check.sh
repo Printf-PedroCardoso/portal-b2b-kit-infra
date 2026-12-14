@@ -116,13 +116,13 @@ else
   fail "RFI-13.1 / RNF-21: Configuração de PgAdmin/Kafka UI incompleta"
 fi
 
-# CT-E09 / CONTRACTS.md: validação completa de todos os 30 tópicos de eventos e 9 DLTs (39 tópicos) em init_topics.sh
+# CT-E09 / CONTRACTS.md: validação completa de todos os 31 tópicos de eventos e 9 DLTs (40 tópicos) em init_topics.sh
 EXPECTED_TOPICS=(
   "empresa_cadastrada" "produto_cadastrado" "fornecimento_criado" "estoque_atualizado"
   "demanda_criada" "demanda_recorrente_gerada" "modo_negociacao_definido" "leilao_iniciado"
   "lance_realizado" "negociacao_fechada" "pedido_criado" "pedido_atualizado"
   "solicitacao_frete_criada" "cotacao_recebida" "frete_selecionado"
-  "tenant_bloqueado" "usuario_bloqueado" "sessao_comprometida" "usuario_cadastrado" "empresa_atualizada"
+  "tenant_bloqueado" "usuario_bloqueado" "sessao_comprometida" "usuario_cadastrado" "empresa_atualizada" "usuario_atualizado"
   "rastreio_atualizado" "entrega_concluida" "frete_indisponivel" "relogio_ajustado"
   "produto_atualizado" "produto_excluido" "fornecimento_atualizado" "reserva_estoque_recusada"
   "demanda_cancelada" "pedido_temporario_solicitado"
@@ -138,7 +138,7 @@ for t in "${EXPECTED_TOPICS[@]}" "${EXPECTED_DLTS[@]}"; do
   fi
 done
 if (( ${#missing_topics[@]} == 0 )) && grep -Fq 'cleanup.policy=compact' scripts/init_topics.sh; then
-  ok "CT-E09: scripts/init_topics.sh declara integralmente os ${#EXPECTED_TOPICS[@]} tópicos de eventos (incluindo empresa_atualizada compactado) + ${#EXPECTED_DLTS[@]} DLTs (39 tópicos)"
+  ok "CT-E09: scripts/init_topics.sh declara integralmente os ${#EXPECTED_TOPICS[@]} tópicos de eventos (incluindo empresa_atualizada e usuario_atualizado compactados) + ${#EXPECTED_DLTS[@]} DLTs (40 tópicos)"
 else
   fail "CT-E09: scripts/init_topics.sh sem os tópicos ou cleanup.policy=compact: ${missing_topics[*]}"
 fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Inicialização dos 30 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
+# Script de Inicialização dos 31 Tópicos Oficiais + DLTs + Schema Registry BACKWARD
 # Atende a: CT-E09 (15 tópicos oficiais + extensões documentadas, 3 partições),
 #           RFI-07 (replicação 3), RNF-42 (min.insync.replicas=2),
 #           RNF-43 (retenção 7d / DLT 14d), RNF-11 (max.message.bytes=262144),
@@ -87,6 +87,8 @@ TOPICS=(
 COMPACT_TOPICS=(
   # Estado completo da empresa/tenant publicado pelo Identity-Service (EV-06, issue #15)
   "empresa_atualizada"
+  # Estado da conta do usuário sem PII publicado pelo Identity-Service (EV-07, issue #20)
+  "usuario_atualizado"
 )
 
 DLT_TOPICS=(
@@ -174,7 +176,7 @@ for topic in "${TOPICS[@]}"; do
     --set "max.message.bytes=${MAX_MSG_BYTES}" 2>/dev/null || true
 done
 
-# 2.1 Cria/ajusta tópicos compactados (cleanup.policy=compact, issue #15)
+# 2.1 Cria/ajusta tópicos compactados (cleanup.policy=compact, issues #15, #20)
 echo "==> Inicializando ${#COMPACT_TOPICS[@]} tópico(s) compactado(s) no Redpanda (partições=${PARTITIONS}, réplicas=${REPLICATION}, min.isr=${MIN_ISR}, cleanup.policy=compact)..."
 for topic in "${COMPACT_TOPICS[@]}"; do
   echo "--> Tópico compactado: ${topic}"

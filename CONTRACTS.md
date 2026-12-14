@@ -2,10 +2,10 @@
 **Versão:** 1.0 (CT-E08)  
 **Schema Registry:** Redpanda embutido (local: `http://localhost:18081` ou `rp-0:18081`; AWS: `http://<MSG_PRIVATE_IP>:18081`)  
 **Política de Compatibilidade:** `BACKWARD` (CT-E07)  
-**Partições por Tópico:** 3 nos 30 tópicos oficiais (CT-E09); 1 nos 9 tópicos DLT  
+**Partições por Tópico:** 3 nos 31 tópicos oficiais (CT-E09); 1 nos 9 tópicos DLT  
 **Fator de Replicação:** 3 (`min.insync.replicas=2` / quórum Raft majoritário 2/3 - RNF-42)  
 **Limite de Payload por Evento:** 256 KB (`max.message.bytes=262144` - RNF-11)  
-**Retenção:** 7 dias (`retention.ms=604800000` - RNF-43); DLTs 14 dias (`1209600000`); `empresa_atualizada` com `cleanup.policy=compact` (issue #15)  
+**Retenção:** 7 dias (`retention.ms=604800000` - RNF-43); DLTs 14 dias (`1209600000`); `empresa_atualizada` e `usuario_atualizado` com `cleanup.policy=compact` (issues #15, #20)  
 
 ---
 
@@ -28,7 +28,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 
 ---
 
-## 2. Matriz dos 30 Tópicos Oficiais (CT-E08, CT-E09)
+## 2. Matriz dos 31 Tópicos Oficiais (CT-E08, CT-E09)
 
 ### 2.1 Tópicos de Negócio (1 a 15)
 
@@ -50,7 +50,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 14 | `cotacao_recebida` | `transportadoras-service` | `logistica-service` | `solicitacaoFreteId` |
 | 15 | `frete_selecionado` | `logistica-service` | `pedidos-service`, `transportadoras-service` | `pedidoId` |
 
-### 2.2 Tópicos de Governança e Segurança — Identity-Service (16 a 18, issue #2; 29, issue #10; 30, issue #15)
+### 2.2 Tópicos de Governança e Segurança — Identity-Service (16 a 18, issue #2; 29, issue #10; 30, issue #15; 31, issue #20)
 
 | # | Nome do Tópico | Serviço Dono (Produtor) | Serviços Consumidores | Chave de Partição (`aggregateId`) |
 |---|---|---|---|---|
@@ -59,6 +59,7 @@ Todos os eventos emitidos pelos microsserviços utilizam o seguinte envelope est
 | 18 | `sessao_comprometida` | `usuarios-service` | Serviços de domínio / auditoria | `usuarioId` |
 | 29 | `usuario_cadastrado` *(EV-05, sem PII: `user_id`, `tenant_id`, `group_id`, `created_by_user_id`, `created_at`)* | `usuarios-service` | Serviços de domínio / auditoria | `user_id` |
 | 30 | `empresa_atualizada` *(EV-06, `cleanup.policy=compact`, estado completo do tenant sem tombstones)* | `usuarios-service` | Serviços de domínio que mantêm cópia local de empresas | `tenant_id` |
+| 31 | `usuario_atualizado` *(EV-07, `cleanup.policy=compact`, estado da conta do usuário sem PII)* | `usuarios-service` | Serviços de domínio / auditoria | `user_id` |
 
 > **Observabilidade (W3C Trace Context):** os eventos emitidos pelo `usuarios-service` propagam o cabeçalho Kafka `traceparent` quando `OTEL_EXPORTER_OTLP_ENDPOINT` está ativo.
 

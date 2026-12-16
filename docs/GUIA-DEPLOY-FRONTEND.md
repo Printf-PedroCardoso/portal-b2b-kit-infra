@@ -17,48 +17,19 @@ Este guia explica como publicar o frontend do Portal B2B ([`HugoParzival007/port
 
 ---
 
-## 2. Arquivos necessários na raiz do repositório `portal-b2b-UI-UX`
+## 2. Contrato de Container e Pipeline no Repositório `portal-b2b-UI-UX`
 
-Assumindo que a versão de produção está em `projeto-final/public/` (SPA estática), crie os 3 arquivos abaixo na raiz do repositório:
+A escolha de tecnologia, estrutura de pastas e arquitetura interna da aplicação web (SPA estática, SSR ou servidor BFF) é de responsabilidade exclusiva da equipe de UX/UI no repositório [`HugoParzival007/portal-b2b-UI-UX`](https://github.com/HugoParzival007/portal-b2b-UI-UX).
 
-### a) `nginx.conf`
-Garante que recarregar qualquer rota SPA (`/dashboard`, `/pedidos`, `/fornecimentos`, etc.) redirecione para `/index.html`:
+Para que o deploy automático e o roteamento pela Infraestrutura funcionem corretamente, o repositório precisa atender apenas ao **contrato de borda e container** abaixo:
 
-```nginx
-server {
-    listen 80;
-    server_name _;
-    root /usr/share/nginx/html;
-    index index.html;
+### a) `Dockerfile` (na raiz ou via `DOCKERFILE_PATH` / `BUILD_CONTEXT`)
+1. **Escuta de rede:** o processo principal do container deve escutar em **`0.0.0.0:80`** (`EXPOSE 80`).
+2. **Healthcheck (`GET /`):** o `docker-compose.aws.yml` e o `aws-deploy-service.sh` validam **`GET http://127.0.0.1:80/`** usando `wget` ou `curl` dentro do container. Garanta que `GET /` responda sem erro (`2xx` ou `3xx`) e que `wget` ou `curl` esteja disponível na imagem final.
+3. **Segurança de imagem (`RNF-26`):** utilize imagem base com versão fixa (sem `:latest`) e sem vulnerabilidades `CRITICAL` corrigíveis (o workflow bloqueia o push se o Trivy detectar `CRITICAL`).
+4. **Configuração via ambiente:** leia endereços internos de APIs e modo de autenticação das variáveis injetadas pelo Compose listadas na Seção 1 (nunca use `localhost` fixo para outros containers).
 
-    location = /health {
-        return 200 '{"status":"UP"}';
-        add_header Content-Type application/json;
-    }
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-}
-```
-
-### b) `Dockerfile`
-Serve os arquivos estáticos de `projeto-final/public/` na porta `80` com Nginx Alpine:
-
-```dockerfile
-FROM nginx:1.30-alpine
-RUN apk upgrade --no-cache
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY projeto-final/public/ /usr/share/nginx/html/
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
-```
-
-> **Atenção (`RNF-26`):** utilize `nginx:1.30-alpine` + `apk upgrade --no-cache` para garantir **0 vulnerabilidades CRITICAL** na etapa do Trivy do workflow.
-
-> **Obs.:** o healthcheck do `docker-compose.aws.yml` e do `aws-deploy-service.sh` valida **`GET http://127.0.0.1:80/`** (via `wget`/`curl` dentro do container). Se preferirem servir com `node projeto-final/server.js` em vez de Nginx, alterem o host de `127.0.0.1` para `0.0.0.0`, escutem na porta `80`, garantam que `GET /` responda sem erro (2xx/3xx) e mantenham `wget` ou `curl` disponível na imagem.
-
-### c) `.github/workflows/deploy.yml`
+### b) `.github/workflows/deploy.yml`
 Copie [`docs/templates/deploy-microservico.yml`](templates/deploy-microservico.yml) para `.github/workflows/deploy.yml` e altere **apenas** a linha `SERVICE_NAME`:
 
 ```yaml
@@ -77,7 +48,7 @@ docker build -t portal-b2b-frontends:teste .
 docker run --rm -p 8080:80 portal-b2b-frontends:teste
 ```
 
-Acesse `http://localhost:8080/dashboard` e verifique se a navegação e o F5 (recarregar página) funcionam normalmente.
+Confirme que `curl -i http://localhost:8080/` retorna status `2xx` ou `3xx` e que a navegação nas rotas do portal funciona normalmente.
 
 ---
 

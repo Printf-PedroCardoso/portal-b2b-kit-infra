@@ -252,11 +252,11 @@ E os outputs com o endereço do ALB e os IPs privados serão impressos na tela!
 Após o `terraform apply`, execute as seguintes checagens:
 
 ### 1. Testar o Endereço do Application Load Balancer
-Copie o valor impresso no output `alb_dns_name`:
+Teste pelo domínio oficial configurado em `domain_name` (ex.: `portal-b2b.printf-pedro.com.br`):
 ```bash
-curl -ik http://<ALB_DNS_NAME>
+curl -i http://<DOMINIO_OFICIAL>
 ```
-*Resultado esperado:* O ALB responderá com código HTTP 301 (Moved Permanently) redirecionando para `https://<ALB_DNS_NAME>/`, comprovando que o redirecionamento seguro (RNF-16) está funcionando.
+*Resultado esperado:* O ALB responderá com código HTTP `301 Moved Permanently` redirecionando para `https://<DOMINIO_OFICIAL>:443/`, comprovando que o redirecionamento seguro (`RNF-16`) está funcionando. Com `enforce_host_header = true`, chamadas HTTPS diretas ao DNS cru do ALB (`https://<ALB_DNS_NAME>`) retornam `403 Forbidden` propositalmente para exigir o domínio oficial.
 
 ### 2. Acessar via AWS SSM (Sem Chave SSH)
 Para listar os containers Docker em execução no servidor de aplicação `app1`:
@@ -419,7 +419,7 @@ Abaixo listamos as mensagens de erro mais frequentes enfrentadas por quem está 
 - **Solução:**
   Conforme o requisito `RNF-10`, limite rigorosamente o pool de conexões das aplicações para no máximo 5 por réplica no arquivo `.env`:
   ```bash
-  DB_POOL_MAX_SIZE=5
+  DB_POOL_MAX=5
   ```
   Com 9 serviços em 2 instâncias, o total será $9 \times 2 \times 5 = 90$ conexões, mantendo-se perfeitamente abaixo do teto de 100 conexões do RDS.
 
@@ -429,4 +429,4 @@ Abaixo listamos as mensagens de erro mais frequentes enfrentadas por quem está 
 
 Parabéns! Agora você compreende a lógica, os comandos, a governança de custos e a resolução de problemas em ambientes de nuvem com Terraform.
 
-Quando estiver pronto para ver os 9 microsserviços, o cluster Redpanda (**30 tópicos + 9 DLTs**), o PostgreSQL 17 (`BDSD`), o Redis e as interfaces rodando juntos na sua máquina local com um único comando, siga o guia rápido no [**`README.md`**](../README.md) da raiz do repositório!
+Quando estiver pronto para ver os 9 microsserviços, o cluster Redpanda (**31 tópicos + 9 DLTs**), o PostgreSQL 17 (`BDSD`), o Redis e as interfaces rodando juntos na sua máquina local com um único comando, siga o guia rápido no [**`README.md`**](../README.md) da raiz do repositório!

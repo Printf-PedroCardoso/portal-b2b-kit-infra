@@ -7,7 +7,7 @@
 # Topologia Redpanda 2+1 (producao/HA - RFI-07, RNF-04, RNF-42):
 #   Para ativar o broker local rp-0 (app1) / rp-1 (app2) formando quorum de 3
 #   brokers com rp-2 (msg), defina COMPOSE_PROFILES=redpanda-cluster no .env
-#   (mantido desligado em integracao por economia enquanto app2 estiver parada).
+#   (ativo em integracao, hml e prod em modo ativo-ativo).
 # ==============================================================================
 
 networks:

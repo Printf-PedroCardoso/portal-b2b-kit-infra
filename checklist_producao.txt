@@ -3,12 +3,12 @@ CHECKLIST COMPLETO DE TRANSIÇÃO PARA PRODUÇÃO / ENTREGA FINAL (100% INFRA)
 Portal B2B Distribuído — Equipe de Infraestrutura
 ================================================================================
 
-ESTADO ATUAL DO AMBIENTE `integracao` (ATUALIZADO EM 2026-12-10):
+ESTADO ATUAL DO AMBIENTE `integracao` (ATUALIZADO EM 2026-12-16):
   - Backend remoto S3 + DynamoDB Lock (`terraform/envs/integracao/backend.tf`): ATIVO
   - RDS PostgreSQL 17 Multi-AZ (`multi_az = true`): ATIVO
   - Rotação automática RDS <= 90 dias (`enable_rds_rotation = true`): ATIVO
   - Instâncias `app1` + `app2` ativo-ativo (`ACTIVE_APP_NODES=app1,app2`): ATIVO
-  - Cluster Redpanda 3 nós (2+1) + TLS + SASL/SCRAM-SHA-256 + 30 tópicos + 9 DLTs: ATIVO
+  - Cluster Redpanda 3 nós (2+1) + TLS + SASL/SCRAM-SHA-256 + 31 tópicos + 9 DLTs: ATIVO
   - ALB HTTPS (ACM `portal-b2b.printf-pedro.com.br`), HTTP 301, WAF e `enforce_host_header=true`: ATIVO
   - `HEALTH_STRICT_MODE=true` (health check profundo dos 9 serviços + RDS + Redpanda): ATIVO
   - Exercício de RTO em `hml` (`docs/EVIDENCIA-EXERCICIO-RTO-hml.md` — 51,60 min <= 60 min): CONCLUÍDO
@@ -67,7 +67,7 @@ CENÁRIO A — Virar o ambiente atual (`integracao`) para Produção / Entrega F
    • Passo 4.3 — Em `app1` e `app2`:
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app1 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
        sudo /opt/portal-b2b/scripts/aws-setup-redpanda-cluster.sh app2 <MSG_IP> <APP1_IP> <APP2_IP> us-east-2 integracao
-   • Passo 4.4 — Crie/ajuste os 30 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
+   • Passo 4.4 — Crie/ajuste os 31 tópicos com RF=3, min.insync.replicas=2, max.message.bytes=262144,
      DLTs 14d e Schema Registry BACKWARD (a partir da `app1` ou `msg`):
        KAFKA_REPLICATION_FACTOR=3 MIN_INSYNC_REPLICAS=2 /opt/portal-b2b/scripts/init_topics.sh
    • Passo 4.5 — Valide o quórum de 3 brokers e ISR=3:
@@ -140,7 +140,7 @@ CHECKLIST FINAL DE VALIDAÇÃO (100% DOS REQUISITOS DE INFRAESTRUTURA)
 [x] RFI-04 / RFI-05 / CA-02: Todos os 9 prefixos `/api/v1/*` retornam `X-Service-Name` correto; 7 subcaminhos de front-end roteados pelo Gateway.
 [x] RNF-23: Rate limiting (100 req/s por IP real com burst 50) retorna HTTP 429 ao exceder limite; payload > 1 MB retorna HTTP 413 (RNF-11).
 [x] INF-06 / RNF-25: `make aws-status` confirma RDS PG 17 Multi-AZ `True`, criptografado, backup 7d, `rds.force_ssl=1` e rotação <= 90d ativa no Secrets Manager.
-[x] RFI-07 / RNF-04 / RNF-20 / RNF-42 / RNF-43 / CT-E07 / CA-04 / CA-05: Cluster Redpanda 3 brokers (`rp-0`, `rp-1`, `rp-2`), conexão sem TLS/SASL recusada, 30 tópicos + 9 DLTs com RF=3, quórum Raft 2/3, `max.message.bytes=262144`, retenção 7d/14d (`compact` em `empresa_atualizada`) e Schema Registry em `BACKWARD`.
+[x] RFI-07 / RNF-04 / RNF-20 / RNF-42 / RNF-43 / CT-E07 / CA-04 / CA-05: Cluster Redpanda 3 brokers (`rp-0`, `rp-1`, `rp-2`), conexão sem TLS/SASL recusada, 31 tópicos + 9 DLTs com RF=3, quórum Raft 2/3, `max.message.bytes=262144`, retenção 7d/14d (`compact` em `empresa_atualizada` e `usuario_atualizado`) e Schema Registry em `BACKWARD`.
 [x] RFI-09.1 / RNF-19 / CA-07: `/opt/portal-b2b/.env` NÃO contém `DB_ADMIN_*` (segregado em `.env.admin`); `gitleaks` sem achados no repositório.
 [x] RNF-21 / CA-08: Ferramentas admin (PgAdmin 5050, Kafka UI 8090, Uptime Kuma 3001) exigem login e só respondem via SSM port forwarding em `127.0.0.1`.
 [x] RNF-26 / INF-09 / RFI-15 / CA-13: 18 repositórios ECR com `scan_on_push=true` e `IMMUTABLE`; Trivy 0 CRITICAL no CI; rolling update `app1 -> app2` sem 5xx.
@@ -149,5 +149,5 @@ CHECKLIST FINAL DE VALIDAÇÃO (100% DOS REQUISITOS DE INFRAESTRUTURA)
     - CloudWatch Log Groups (`/aws/ec2/.../apps`, `/redpanda`, `/aws/rds/.../postgresql`, `/aws/lambda/...-rds-rotator`) com retenção 30d e KMS;
     - Dashboard `portal-b2b-integracao-observability` exibe CPU/Memória/Disco/Rede (`ens5`), ALB, RDS e `ConsumerLag`;
     - IMDSv2 `http_put_response_hop_limit = 2` habilitado para ADOT Collector exportar `/metrics` EMF (`PortalB2B/integracao`) e traces distribuídos para o AWS X-Ray.
-[x] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) executado em `hml` com evidência real em `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` (`51,60 min <= 60 min`, `APROVADO`). *(Pendência externa D-13: líderes nominais de BD, Auth e Domínios em `docs/arquitetura-aws.md`.)*
+[x] RNF-37 / RNF-41: Exercício de recuperação (RTO <= 60 min) executado em `hml` com evidência real em `docs/EVIDENCIA-EXERCICIO-RTO-hml.md` (`51,60 min <= 60 min`, `APROVADO`).
 [ ] AVALIAÇÃO 24x7 / PÓS-ENTREGA: Desabilitar temporariamente `module "scheduler"` nos dias de avaliação 24x7 (`RNF-01`); após o encerramento da disciplina, executar `terraform destroy` para zerar custos (em `prod`, antes do destroy, troque `deletion_protection = false` e `skip_final_snapshot = true`).

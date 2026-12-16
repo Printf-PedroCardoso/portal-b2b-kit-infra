@@ -2,7 +2,7 @@
 **Documento Unificado de Orientações Técnicas para Todas as Equipes**  
 **Emissor:** Equipe de Infraestrutura e DevOps  
 **Data:** Dezembro de 2026  
-**Versão:** 2.1 — Atualizado para PostgreSQL 17 (`BDSD`), 30 Tópicos Redpanda e Deploy AWS
+**Versão:** 2.2 — Atualizado para PostgreSQL 17 (`BDSD`), 31 Tópicos Redpanda e Deploy AWS
 
 ---
 
@@ -59,11 +59,11 @@ flowchart TB
   end
 
   subgraph Mensageria["Barramento Orientado a Eventos (Cluster Redpanda v24.1.8)"]
-    KafkaCluster["3 Brokers Redpanda (rp-0, rp-1, rp-2)\n- Fator de Replicação: 3 | min.insync.replicas = 2\n- TLS + SASL/SCRAM-SHA-256 | Schema Registry BACKWARD (:18081)\n- 30 Tópicos Oficiais + 9 DLTs (ver CONTRACTS.md)"]
+    KafkaCluster["3 Brokers Redpanda (rp-0, rp-1, rp-2)\n- Fator de Replicação: 3 | min.insync.replicas = 2\n- TLS + SASL/SCRAM-SHA-256 | Schema Registry BACKWARD (:18081)\n- 31 Tópicos Oficiais + 9 DLTs (ver CONTRACTS.md)"]
   end
 
-  subgraph Persistencia["Camada de Dados (PostgreSQL 17 — Modelo BDSD)"]
-    DB[("PostgreSQL 17 (Local: PG 17.6 Primary+Replica | AWS: RDS PG 17)\n- Banco único: portal_b2b\n- Estrutura oficial zzMaverick/BDSD (schema public + migrations/)\n- 9 Roles DML dedicadas: svc_*\n- Pool: máx 5 conexões por réplica")]
+  subgraph Persistencia["Camada de Dados (PostgreSQL 17 — RDS Multi-AZ)"]
+    DB[("PostgreSQL 17 (Local: PG 17.6 Primary+Replica | AWS: RDS PG 17)\n- Banco único: portal_b2b\n- Modelagem, schemas e migrations: zzMaverick/BDSD\n- 9 Roles DML dedicadas: svc_*\n- Pool: máx 5 conexões por réplica")]
   end
 
   Clientes -->|HTTPS /api/v1/*| Gateway
@@ -151,22 +151,19 @@ Nunca utilize `print()`. Emita JSON linha a linha para `stdout` (sem senhas, tok
 
 A Equipe de Infraestrutura provisiona o **PostgreSQL 17.6** no ambiente local (`pg-primary` + `pg-replica`) e o **Amazon RDS PostgreSQL 17** na AWS, integrando-o de forma autônoma ao repositório oficial [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD) (conforme [`docs/GUIA-DEPLOY-BANCO.md`](docs/GUIA-DEPLOY-BANCO.md)).
 
-### 5.1 Modelo de Banco Atual (PostgreSQL 17 + `zzMaverick/BDSD`)
-- **Banco lógico único:** `portal_b2b`.
-- **Estrutura oficial vigente (`database/init/` local e `migrations/` no `BDSD`):**
-  - Baseline composto por `01_estrutura.sql` (**13 tabelas no schema `public`** conforme contrato `DR-BD-002`) e `02_carga_perfis.sql` (perfis `COMPRADOR`, `FORNECEDOR`, `TRANSPORTADORA`).
-  - Novas tabelas, alterações de colunas ou schemas específicos de domínio entram como **migrations incrementais numeradas** em `migrations/` no repositório [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD), validadas em CI (`postgres:17.6-alpine`) e aplicadas automaticamente no RDS com registro de checksum `SHA-256` em `public.schema_migrations`.
-  - *(Nota de desvio formal)*: o projeto original previa 9 schemas isolados no script `database/01-init.legacy.sql` (não mais montado). Na arquitetura vigente de integração, a modelagem física oficial segue o `zzMaverick/BDSD` no schema `public` (mais eventuais schemas/migrations aprovados pelo Grupo de BD).
+### 5.1 Fronteira de Infraestrutura e Governança de Schema (`zzMaverick/BDSD`)
+- **Banco lógico único provisionado pela Infraestrutura:** `portal_b2b` (PostgreSQL 17 com TLS obrigatório `rds.force_ssl=1`, backup 7 dias e PITR na AWS).
+- **Modelagem física (jurisdição exclusiva da Equipe de BD):** toda a definição de schemas, tabelas, índices, políticas RLS, trilha de auditoria e carga inicial é mantida exclusivamente no repositório [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD), aplicada de forma automatizada via `migrations/` com validação em CI (`postgres:17.6-alpine`) e controle de integridade `SHA-256` em `public.schema_migrations` (ver [`docs/GUIA-DEPLOY-BANCO.md`](docs/GUIA-DEPLOY-BANCO.md)).
 
 > [!IMPORTANT]
 > **Isolamento Lógico Obrigatório entre Domínios:**  
-> Mesmo compartilhando o banco `portal_b2b` e o schema `public` do `BDSD`, nenhum microsserviço deve consultar ou alterar diretamente tabelas que não pertencem ao seu domínio. Toda integração entre domínios deve ocorrer via **eventos Redpanda** ou API REST pública.
+> Mesmo compartilhando o banco `portal_b2b`, nenhum microsserviço deve consultar ou alterar diretamente tabelas que não pertencem ao seu domínio. Toda integração entre domínios deve ocorrer via **eventos Redpanda** ou API REST pública.
 
 ### 5.2 Gerenciamento de Usuários e Permissões (Roles)
 1. **`portal_admin`:** usuário administrativo geral da infraestrutura (nunca injetado no `.env` dos containers de aplicação; segregado em `.env.admin` na AWS).
 2. **`portal_ddl`:** role de migrações estruturais no RDS (criada por `scripts/aws-init-rds.sh`).
 3. **`svc_<nome>` (9 roles: `svc_usuarios` a `svc_transportadoras`):**
-   - Credencial DML exclusiva de cada microsserviço (`SELECT`, `INSERT`, `UPDATE`, `DELETE` + `USAGE, SELECT` em sequences, reaplicadas automaticamente via `database/permissions/01_roles_e_permissoes.sql` após cada migration).
+   - Credencial DML exclusiva de cada microsserviço (`SELECT`, `INSERT`, `UPDATE`, `DELETE` + `USAGE, SELECT` em sequences, reaplicadas automaticamente via `database/permissions/01_roles_e_permissoes.sql` após cada migration, preservando permissões por coluna/RLS definidas pela Equipe de BD).
    - Sem privilégios de `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `REPLICATION`.
 
 ### 5.3 Controle Estrito do Pool de Conexões
@@ -175,7 +172,7 @@ A Equipe de Infraestrutura provisiona o **PostgreSQL 17.6** no ambiente local (`
   $$\text{Total Máximo} = 18 \text{ réplicas} \times 5 \text{ conexões} = 90 \text{ conexões} \le 100$$
 
 ### 5.4 Trilha de Auditoria Imutável
-Operações sensíveis devem gravar registros append-only (`audit_log`), com bloqueio DDL de `UPDATE` e `DELETE` para roles de runtime (`RNF-24`).
+A modelagem, tabelas e bloqueios DDL de imutabilidade (`REVOKE UPDATE, DELETE` para roles de runtime — `RNF-24`) são mantidos pela Equipe de Banco de Dados em [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD), com suporte da Infraestrutura na preservação de permissões durante o deploy de migrations.
 
 ---
 
@@ -184,14 +181,14 @@ Operações sensíveis devem gravar registros append-only (`audit_log`), com blo
 O barramento oficial é o **Cluster Redpanda v24.1.8** (3 brokers, fator de replicação 3, `min.insync.replicas=2`, retenção 7 dias, DLTs 14 dias, payload máximo 256 KB, Schema Registry em modo `BACKWARD` na porta `18081`).
 
 > [!IMPORTANT]
-> **Fonte única da verdade:** o catálogo detalhado de produtores, consumidores e chaves dos **30 tópicos oficiais + 9 DLTs** está em [**`CONTRACTS.md`**](CONTRACTS.md).
+> **Fonte única da verdade:** o catálogo detalhado de produtores, consumidores e chaves dos **31 tópicos oficiais + 9 DLTs** está em [**`CONTRACTS.md`**](CONTRACTS.md).
 
-### 6.1 Resumo dos 30 Tópicos Oficiais + 9 DLTs
+### 6.1 Resumo dos 31 Tópicos Oficiais + 9 DLTs
 
 | Grupo de Tópicos | Quantidade | Tópicos |
 |---|:---:|---|
 | **Negócio (CT-E09)** | 15 | `empresa_cadastrada`, `produto_cadastrado`, `fornecimento_criado`, `estoque_atualizado`, `demanda_criada`, `demanda_recorrente_gerada`, `modo_negociacao_definido`, `leilao_iniciado`, `lance_realizado`, `negociacao_fechada`, `pedido_criado`, `pedido_atualizado`, `solicitacao_frete_criada`, `cotacao_recebida`, `frete_selecionado` |
-| **Governança / Estado — Identity (issues #2, #10 e #15)** | 5 | `tenant_bloqueado`, `usuario_bloqueado`, `sessao_comprometida`, `usuario_cadastrado`, `empresa_atualizada` *(compactado)* |
+| **Governança / Estado — Identity (issues #2, #10, #15 e #20)** | 6 | `tenant_bloqueado`, `usuario_bloqueado`, `sessao_comprometida`, `usuario_cadastrado`, `empresa_atualizada` *(compactado)*, `usuario_atualizado` *(compactado)* |
 | **Logística e Transporte (issue #5)** | 4 | `rastreio_atualizado`, `entrega_concluida`, `frete_indisponivel`, `relogio_ajustado` |
 | **Fornecimento e Produtos (issue #8)** | 4 | `produto_atualizado`, `produto_excluido`, `fornecimento_atualizado`, `reserva_estoque_recusada` |
 | **Compra, Demanda e Mercado (issue #9)** | 1 | `demanda_cancelada` |
@@ -293,7 +290,7 @@ O **Grupo de Teste** audita de forma **independente** todos os entregáveis, a c
 # 1. Criar .env local (configure as senhas no arquivo; nunca versione no Git)
 make env
 
-# 2. Subir infraestrutura base (gera certs TLS do Redpanda, sobe PG 17, Redpanda 3x, Redis, Gateway, Health Aggregator e UIs, e cria os 30 tópicos + 9 DLTs)
+# 2. Subir infraestrutura base (gera certs TLS do Redpanda, sobe PG 17, Redpanda 3x, Redis, Gateway, Health Aggregator e UIs, e cria os 31 tópicos + 9 DLTs)
 make infra-up
 
 # Ou subir a stack completa com os boilerplates (app1 + app2) e observabilidade:
@@ -304,7 +301,7 @@ make up
 - **Gateway Oficial (HTTPS):** `https://localhost:8443` (`http://localhost:8080` retorna `301 → HTTPS`; `/health`, `/health/live`, `/health/ready` e `/version` respondem em ambas).
 - **PostgreSQL 17.6:** `127.0.0.1:5432` (`pg-primary`) e `127.0.0.1:5433` (`pg-replica`) — banco `portal_b2b`, credenciais no seu `.env`.
 - **PgAdmin 4:** `http://127.0.0.1:5050` — login definido por `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` no `.env` (`pg-primary` e `pg-replica` já pré-cadastrados).
-- **Kafka UI:** `http://127.0.0.1:8090` — login definido por `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` no `.env` (monitora os **30 tópicos + 9 DLTs**).
+- **Kafka UI:** `http://127.0.0.1:8090` — login definido por `KAFKA_UI_USER` / `KAFKA_UI_PASSWORD` no `.env` (monitora os **31 tópicos + 9 DLTs**).
 - **Cluster Redpanda (TLS + SASL/SCRAM-SHA-256):** `127.0.0.1:19092` (CA em `./certs/redpanda/ca.crt`, usuário/senha no `.env`) e Schema Registry em `http://127.0.0.1:18081`.
 - **Redis (Denylist Identity):** `127.0.0.1:6379`.
 - **Observabilidade (`make up`):** Grafana (`127.0.0.1:3000`), Prometheus (`127.0.0.1:9090`), Alertmanager (`127.0.0.1:9093`), Loki (`127.0.0.1:3100`), Jaeger (`127.0.0.1:16686`) e Uptime Kuma (`127.0.0.1:3001`).

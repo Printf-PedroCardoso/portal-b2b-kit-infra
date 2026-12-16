@@ -11,7 +11,7 @@
 Este repositório contém toda a **fundação compartilhada de infraestrutura local (Docker Compose) e em nuvem (Terraform AWS)** preparada pela Equipe de Infraestrutura para os 9 grupos de trabalho do projeto integrado do **Portal B2B Distribuído**.
 
 ### O que já está pronto para uso:
-- **Banco de Dados Relacional:** **PostgreSQL 17.6** (`postgres:17.6-alpine` local com `pg-primary` + `pg-replica` em streaming replication; **Amazon RDS PostgreSQL 17** na AWS) com o banco `portal_b2b` inicializado a partir do modelo oficial da Equipe de Banco de Dados ([`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD)) — **13 tabelas no schema `public`**, carga inicial de perfis e as 9 roles `svc_*` com permissões DML (incluindo `ALTER DEFAULT PRIVILEGES`). *(O script legado de 9 schemas isolados é mantido apenas como referência histórica em `database/01-init.legacy.sql`.)*
+- **Banco de Dados Relacional:** **PostgreSQL 17.6** (`postgres:17.6-alpine` local com `pg-primary` + `pg-replica` em streaming replication; **Amazon RDS PostgreSQL 17 Multi-AZ** na AWS) com o banco lógico `portal_b2b`, TLS obrigatório (`rds.force_ssl=1`) e roles segregadas (`portal_admin`, `portal_ddl` e as 9 roles DML `svc_*`). Toda a modelagem física (schemas, tabelas, RLS, auditoria e `migrations/`) é de jurisdição exclusiva da Equipe de Banco de Dados em [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD).
 - **Barramento de Mensageria:** Cluster **Redpanda v24.1.8 de 3 brokers** (`rp-0`, `rp-1`, `rp-2`, compatível 100% com a API Apache Kafka) na porta `19092`, com **TLS + SASL/SCRAM-SHA-256** no ambiente local e os **31 tópicos oficiais + 9 DLTs (40 tópicos)** pré-configurados (15 de negócio + 6 de governança/estado do Identity-Service, incluindo `empresa_atualizada` e `usuario_atualizado` compactados + 4 de Logística e Transporte + 4 de Fornecimento e Produtos + 1 de Compra/Demanda/Mercado + 1 de Negociação e Pedidos) e Schema Registry em modo `BACKWARD` na porta `18081`.
 - **Redis (Denylist de Tokens):** Instância `redis:7.4.6-alpine` na porta `6379` (AOF, `maxmemory 256mb`, política `volatile-lru`) para revogação imediata de tokens no logout do Identity-Service.
 - **Ponto Único de Borda e Health Check Profundo:** **Gateway Nginx** (`nginx:1.30-alpine`, non-root) nas portas `8080` (HTTP → `301` para HTTPS) e `8443` (HTTPS TLS 1.2/1.3) + **`health-aggregator`** (`/health/ready`, `/health/live`, `/version`), roteando `/api/v1/*` (incluindo `/api/v1/auth/`, `/api/v1/tenants`, `/api/v1/users/`, `/api/v1/economic-groups`, `/api/v1/platform/` e `/.well-known/jwks.json`) e os 7 subcaminhos de front-ends (`/usuarios/`, `/produtos/`, `/fornecimentos/`, `/demanda/`, `/negociacao/`, `/pedidos/`, `/logistica/`), com rate limiting (`100 req/s`, `burst=50` → `429`), limite de payload (`1 MB` → `413`) e injeção de `X-Correlation-Id`.
@@ -48,15 +48,15 @@ kit-integracao-infraestrutura/
 │   └── templates/                          # Templates GitHub Actions (deploy-microservico.yml, deploy-banco-bdsd.yml)
 ├── database/
 │   ├── init/                               # Bootstrap PostgreSQL 17.6 (00_criar_banco, 01_estrutura, 02_carga_perfis, 99_bootstrap)
-│   ├── permissions/                        # Roles svc_* + replicator e GRANTs no schema public
+│   ├── permissions/                        # Roles svc_* + replicator e GRANTs (preservando permissões por coluna/RLS)
 │   ├── config/                             # pg_hba.conf e pgadmin_servers.json (pg-primary e pg-replica)
-│   └── 01-init.legacy.sql                  # Script legado de 9 schemas (apenas referência histórica, não montado)
+│   └── 01-init.legacy.sql                  # Script legado local (apenas referência histórica, não montado)
 ├── gateway/
 │   ├── Dockerfile                          # Imagem multi-stage não-root (nginx:1.30-alpine) com cert autoassinado
 │   ├── nginx.conf                          # Gateway local (HTTP 8080 -> 301 HTTPS 8443, rate limit, TLS)
-│   ├── nginx.aws.conf                      # Gateway nas EC2 AWS (HTTP 8080 atrás do ALB, X-Forwarded-For seguro)
+│   ├── nginx.aws.conf                      # Gateway nas EC2 AWS (HTTP 8080 atrás do ALB, X-Forwarded-For seguro, HSTS)
 │   ├── common_routes.conf                  # Regras de roteamento local para APIs (8101–8109) e 7 front-ends
-│   ├── security_headers.conf               # Cabeçalhos básicos de segurança HTTP (nosniff, SAMEORIGIN, Referrer-Policy)
+│   ├── security_headers.conf               # Cabeçalhos de segurança HTTP (nosniff, SAMEORIGIN, Referrer-Policy, Permissions-Policy e HSTS)
 │   ├── cors_identity_*.conf                # Preflight 204 e cabeçalhos CORS restritos às rotas do Identity-Service
 │   ├── upstreams/                          # default.conf (app1+app2) e app3.conf.example (escala horizontal)
 │   └── healthcheck/                        # Serviço health-aggregator (:8089) para /health/ready profundo
@@ -139,7 +139,7 @@ bash ./scripts/init_topics.sh
 
 ### Modo A — Desenvolvimento Local Ágil (Recomendado)
 Suba a infraestrutura compartilhada no Docker (`make infra-up`) e rode o repositório real do seu microsserviço na sua máquina apontando para:
-- **PostgreSQL 17.6:** `127.0.0.1:5432` (banco `portal_b2b`, schema `public`, usuário `svc_<dominio>`).
+- **PostgreSQL 17.6:** `127.0.0.1:5432` (banco `portal_b2b`, usuário `svc_<dominio>`; modelagem física em [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD)).
 - **Redpanda (Kafka):** `127.0.0.1:19092` (com `SASL_SSL` / `SCRAM-SHA-256` e CA em `./certs/redpanda/ca.crt`).
 - **Schema Registry:** `http://127.0.0.1:18081`.
 - **Redis:** `127.0.0.1:6379`.
@@ -174,8 +174,8 @@ make rolling-update VERSION=1.0.1
 ## 5. Repositórios Oficiais, Portas e Credenciais por Grupo
 
 > [!IMPORTANT]
-> **Modelo de Banco Adotado (PostgreSQL 17 — `zzMaverick/BDSD`):**  
-> Em comum acordo com o Grupo de Banco de Dados, o banco `portal_b2b` (local e AWS RDS) foi atualizado para **PostgreSQL 17** usando o modelo unificado do repositório [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD) no schema **`public`** (com evoluções versionadas em `migrations/`). Cada microsserviço autentica com sua credencial DML dedicada (`svc_*`), mantendo o **isolamento lógico por domínio** (sem queries/joins em tabelas de outros domínios). O modelo anterior de 9 schemas isolados é preservado apenas para histórico em `database/01-init.legacy.sql`.
+> **Banco de Dados (PostgreSQL 17 — Jurisdição da Equipe de BD):**  
+> A Equipe de Infraestrutura provê a engine **PostgreSQL 17** (local e Amazon RDS Multi-AZ), o banco lógico `portal_b2b`, a criptografia em trânsito/repouso, as roles segregadas (`portal_admin`, `portal_ddl` e as 9 `svc_*`) e a esteira automatizada de migrations. Toda a definição de schemas, tabelas, RLS, auditoria e evoluções SQL é mantida exclusivamente pela Equipe de Banco de Dados em [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD).
 
 | Grupo de Trabalho | Serviços / Componentes | Porta | Usuário DML (PG 17) | Variável de Senha (`.env` local) | Repositório Oficial (GitHub) |
 |---|---|:---:|:---:|:---:|---|
@@ -198,7 +198,7 @@ make rolling-update VERSION=1.0.1
 1. **Prefixo de Rota:** Todas as rotas de negócio devem começar com `/api/v1/<servico>`.
 2. **Endpoints Obrigatórios:** Toda API deve implementar `GET /health`, `GET /health/live`, `GET /health/ready`, `GET /metrics` (Prometheus real) e `GET /docs`.
 3. **Erros Padronizados (RFC 7807):** Respostas de erro devem usar `application/problem+json` com `type`, `title`, `status`, `detail`, `instance` e `correlationId`.
-4. **Isolamento de Domínio no Banco:** Mesmo com as tabelas consolidadas sob gestão do `zzMaverick/BDSD` (`public` + migrations), nenhum microsserviço deve fazer `SELECT`/`JOIN`/escrita em tabelas de outros domínios — toda integração entre domínios ocorre via eventos no Redpanda (ou API pública quando necessário).
+4. **Isolamento de Domínio no Banco:** Mesmo compartilhando o banco lógico `portal_b2b` (modelado em [`zzMaverick/BDSD`](https://github.com/zzMaverick/BDSD)), nenhum microsserviço deve fazer `SELECT`/`JOIN`/escrita em tabelas de outros domínios — toda integração entre domínios ocorre via eventos no Redpanda (ou API pública quando necessário).
 5. **Pool de Conexões:** Configure seu pool de banco para no **máximo 5 conexões ativas** por instância (`DB_POOL_MAX=5`).
 
 ---

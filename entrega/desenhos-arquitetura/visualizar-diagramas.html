@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Desenhos da Arquitetura — Portal B2B Distribuído (Equipe de Infraestrutura)</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --accent:#1d4ed8; --border:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Segoe UI',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#0f172a; color:#fff; padding:24px 36px; border-bottom:4px solid #2563eb; }
+    header h1 { margin:0 0 6px; font-size:22px; }
+    header p { margin:0; color:#cbd5e1; font-size:14px; }
+    nav { display:flex; flex-wrap:wrap; gap:10px; padding:16px 36px; background:#fff; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; }
+    nav a { text-decoration:none; color:#1e293b; background:#f1f5f9; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; border:1px solid #cbd5e1; }
+    nav a:hover { background:#dbeafe; border-color:#3b82f6; color:#1d4ed8; }
+    main { max-width:1540px; margin:0 auto; padding:28px 36px 56px; display:flex; flex-direction:column; gap:32px; }
+    section { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; box-shadow:0 4px 16px rgba(15,23,42,.05); }
+    section h2 { margin:0 0 8px; font-size:18px; color:#0f172a; }
+    section p { margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.5; }
+    .diagram-wrap { overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#fff; padding:8px; }
+    .diagram-wrap img { width:100%; height:auto; display:block; }
+    .meta { margin-top:10px; font-size:12px; color:#64748b; }
+    @media print {
+      nav { display:none; }
+      section { break-inside:avoid; box-shadow:none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Desenhos da Arquitetura — Portal B2B Distribuído</h1>
+    <p>Equipe de Infraestrutura e DevOps: Pedro Cardoso da Mata, Antoniel Brito Andrade, Flaelisnanda Oliveira dos Santos Dacio | Sistemas Distribuídos — 2026</p>
+  </header>
+  <nav>
+    <a href="#aws">01. Infraestrutura AWS Multi-AZ</a>
+    <a href="#local">02. Ambiente Local Simulado (PoC)</a>
+    <a href="#eventos">03. Mensageria Redpanda 2+1 & Observabilidade</a>
+    <a href="#seguranca">04. Segurança Zero Trust & CI/CD</a>
+    <a href="javascript:window.print()" style="margin-left:auto;background:#1d4ed8;color:#fff;border-color:#1d4ed8;">Imprimir / Salvar PDF</a>
+  </nav>
+  <main>
+    <section id="aws">
+      <h2>01. Arquitetura de Infraestrutura em Nuvem AWS (Visão Física e de Rede)</h2>
+      <p>Topologia completa provisionada via Terraform na região <code>us-east-2</code> (VPC <code>10.0.0.0/16</code>, 7 sub-redes em 2 Zonas de Disponibilidade), combinando borda protegida por AWS WAFv2 e ALB HTTPS, computação ativo-ativo (<code>app1</code> e <code>app2</code>), cluster Redpanda 2+1 com Redis compartilhado na instância <code>compute_msg</code> e Amazon RDS PostgreSQL 17 Multi-AZ.</p>
+      <div class="diagram-wrap"><img src="01-arquitetura-aws-infraestrutura.svg" alt="Arquitetura AWS Multi-AZ"></div>
+      <div class="meta">Arquivo vetorial original: <code>01-arquitetura-aws-infraestrutura.svg</code></div>
+    </section>
+    <section id="local">
+      <h2>02. Arquitetura do Ambiente Local Simulado (PoC Docker Compose — 40 Containers)</h2>
+      <p>Ambiente totalmente reproduzível em máquina local via <code>make deploy</code> (ou <code>./scripts/deploy.sh</code>), emulando a arquitetura em nuvem com Gateway Nginx TLS/301, <code>health-aggregator</code> profundo, 18 containers de microsserviços em ativo-ativo (<code>app1</code> + <code>app2</code>, extensível para <code>app3</code>), PostgreSQL 17 primário/réplica, Redpanda 3 brokers TLS/SASL, Redis, ferramentas administrativas em <code>127.0.0.1</code> e stack completa de observabilidade.</p>
+      <div class="diagram-wrap"><img src="02-arquitetura-local-simulada-poc.svg" alt="Arquitetura Local Simulada PoC"></div>
+      <div class="meta">Arquivo vetorial original: <code>02-arquitetura-local-simulada-poc.svg</code></div>
+    </section>
+    <section id="eventos">
+      <h2>03. Barramento de Eventos (Redpanda 2+1) e Pipeline de Observabilidade</h2>
+      <p>Detalhamento da topologia de quórum Raft 2+1 (<code>rp-0</code>, <code>rp-1</code>, <code>rp-2</code>), governança dos 31 tópicos oficiais + 9 DLTs com Schema Registry <code>BACKWARD</code> e pipeline unificado dos 3 pilares de observabilidade (Logs JSON, Métricas Prometheus/EMF e Traces OpenTelemetry/X-Ray/Jaeger).</p>
+      <div class="diagram-wrap"><img src="03-fluxo-eventos-e-observabilidade.svg" alt="Mensageria e Observabilidade"></div>
+      <div class="meta">Arquivo vetorial original: <code>03-fluxo-eventos-e-observabilidade.svg</code></div>
+    </section>
+    <section id="seguranca">
+      <h2>04. Arquitetura de Segurança em Profundidade (Zero Trust) e Esteira CI/CD</h2>
+      <p>Defesa em 4 camadas (WAF/ALB/Nginx, Security Groups sem porta 22, IAM de privilégio mínimo + Secrets Manager com rotação RDS em 90 dias, criptografia KMS + TLS/SASL) integrada à esteira GitHub Actions com Gitleaks, Trivy 0 CRITICAL, Amazon ECR imutável, rolling update sequencial via SSM (<code>app1 -> app2</code>) e evidência de DR/RTO.</p>
+      <div class="diagram-wrap"><img src="04-seguranca-e-cicd.svg" alt="Segurança Zero Trust e CI/CD"></div>
+      <div class="meta">Arquivo vetorial original: <code>04-seguranca-e-cicd.svg</code></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatório Técnico — Equipe de Infraestrutura | Portal B2B Distribuído</title>
+  <style>
+    :root { --bg:#f8fafc; --paper:#ffffff; --ink:#0f172a; --muted:#475569; --accent:#1d4ed8; --border:#e2e8f0; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Segoe UI',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); line-height:1.6; }
+    .topbar { background:#0f172a; color:#fff; padding:16px 32px; display:flex; align-items:center; justify-content:space-between; border-bottom:4px solid #2563eb; position:sticky; top:0; z-index:20; }
+    .topbar span { font-weight:700; font-size:15px; }
+    .topbar button { background:#2563eb; color:#fff; border:none; padding:8px 16px; border-radius:8px; font-weight:600; cursor:pointer; font-size:13px; }
+    .topbar button:hover { background:#1d4ed8; }
+    main { max-width:1180px; margin:28px auto 64px; background:var(--paper); padding:44px 52px; border-radius:14px; border:1px solid var(--border); box-shadow:0 8px 28px rgba(15,23,42,.06); }
+    h1 { font-size:28px; color:#0f172a; margin:0 0 6px; border-bottom:3px solid #2563eb; padding-bottom:10px; }
+    h2 { font-size:20px; color:#1e3a8a; margin:34px 0 12px; padding-bottom:6px; border-bottom:1px solid #cbd5e1; }
+    h3 { font-size:16px; color:#0f172a; margin:22px 0 8px; }
+    p { margin:10px 0; color:#1e293b; font-size:14.5px; }
+    ul, ol { margin:8px 0 14px; padding-left:24px; font-size:14.5px; }
+    li { margin:5px 0; }
+    code { background:#f1f5f9; color:#0f172a; padding:1.5px 5px; border-radius:4px; font-family:'JetBrains Mono','Fira Code',Consolas,monospace; font-size:12.5px; border:1px solid #e2e8f0; }
+    pre { background:#0f172a; color:#e2e8f0; padding:16px 18px; border-radius:10px; overflow-x:auto; font-size:12.5px; line-height:1.5; }
+    pre code { background:transparent; color:inherit; border:none; padding:0; }
+    blockquote { margin:14px 0; padding:12px 16px; background:#eff6ff; border-left:4px solid #2563eb; border-radius:0 8px 8px 0; color:#1e3a8a; font-size:14px; }
+    hr { border:none; border-top:1px solid #e2e8f0; margin:26px 0; }
+    .table-wrap { overflow-x:auto; margin:14px 0 18px; }
+    table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    th { background:#1e293b; color:#fff; text-align:left; padding:10px 12px; font-weight:600; }
+    td { padding:9px 12px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+    tbody tr:nth-child(even) { background:#f8fafc; }
+    .diagrams-gallery { display:flex; flex-direction:column; gap:24px; margin:20px 0 28px; }
+    .diagram-figure { margin:0; padding:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; break-inside:avoid; }
+    .svg-box svg { width:100%; height:auto; display:block; border-radius:8px; }
+    figcaption { margin-top:10px; font-size:13px; color:#475569; font-weight:600; text-align:center; }
+    @media print {
+      body { background:#fff; }
+      .topbar { display:none; }
+      main { max-width:none; margin:0; padding:0; border:none; box-shadow:none; }
+      h2 { break-after:avoid; }
+      pre, table, .diagram-figure { break-inside:avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <span>Relatório Técnico — Equipe de Infraestrutura | Portal B2B Distribuído (2026)</span>
+    <button onclick="window.print()">Imprimir / Salvar como PDF</button>
+  </div>
+  <main>
+    <h1 id="relat-rio-t-cnico-infraestrutura-e-devops">RELATÓRIO TÉCNICO — INFRAESTRUTURA E DEVOPS</h1>
+<h2 id="projeto-integrado-portal-b2b-distribu-do">Projeto Integrado: Portal B2B Distribuído</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Campo</th>
+<th>Informação</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Disciplina</strong></td>
+<td>Sistemas Distribuídos — 2026</td>
+</tr>
+<tr>
+<td><strong>Atividade</strong></td>
+<td>Entrega Final — Atividades do Portal B2B (Prazo: 18/12/2026 às 22:00)</td>
+</tr>
+<tr>
+<td><strong>Grupo Responsável</strong></td>
+<td>Grupo 6 — Equipe de Infraestrutura e DevOps</td>
+</tr>
+<tr>
+<td><strong>Componentes do Grupo</strong></td>
+<td><strong>Pedro Cardoso da Mata</strong><br><strong>Antoniel Brito Andrade</strong><br><strong>Flaelisnanda Oliveira dos Santos Dacio</strong></td>
+</tr>
+<tr>
+<td><strong>Repositório Oficial</strong></td>
+<td><code>https://github.com/Printf-PedroCardoso/portal-b2b-kit-infra</code></td>
+</tr>
+<tr>
+<td><strong>Ambiente em Nuvem</strong></td>
+<td>Amazon Web Services (AWS) — Região <code>us-east-2</code> (Ohio)</td>
+</tr>
+<tr>
+<td><strong>Data de Emissão</strong></td>
+<td>16 de dezembro de 2026</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="1-sum-rio-executivo">1. Sumário Executivo</h2>
+<p>Este relatório técnico apresenta, de forma detalhada e rastreável, a <strong>especificação arquitetural</strong>, os <strong>desenhos da arquitetura</strong>, a <strong>descrição completa do trabalho implementado</strong>, as <strong>justificativas técnicas de todas as decisões adotadas (ADRs e desvios formais)</strong>, as <strong>evidências operacionais</strong> e o <strong>roteiro completo de reprodução simulada</strong> produzidos pela <strong>Equipe de Infraestrutura e DevOps</strong> para o projeto <strong>Portal B2B Distribuído</strong>.</p>
+<p>O Portal B2B Distribuído integra <strong>9 grupos de trabalho</strong> (Autenticação, Fornecimento/Produtos, Compra/Demanda, Mercado/Negociação/Pedidos, Logística/Transporte, Banco de Dados, UX/UI, Qualidade/QA e Infraestrutura), compostos por <strong>9 microsserviços de domínio</strong> (<code>:8101</code> a <code>:8109</code>), um <strong>front-end unificado</strong> com 7 subcaminhos, <strong>banco relacional PostgreSQL 17</strong>, <strong>barramento de eventos compatível com Kafka (Redpanda)</strong> e <strong>cache Redis</strong>. Coube à Equipe de Infraestrutura projetar, codificar (Infraestrutura como Código — IaC), automatizar, proteger, monitorar e sustentar tanto o <strong>ambiente produtivo/integrado na AWS</strong> quanto o <strong>Kit de Integração Local (Docker Compose)</strong> que permite a qualquer grupo — e ao professor avaliador — reproduzir toda a plataforma de forma simulada com um único comando.</p>
+<h3 id="principais-resultados-entregues">Principais Resultados Entregues</h3>
+<ul>
+<li><strong>Infraestrutura AWS 100% como Código (Terraform):</strong> 11 módulos reutilizáveis e 3 ambientes isolados (<code>integracao</code>, <code>hml</code> e <code>prod</code>), validados com <code>terraform fmt</code> e <code>terraform validate</code>, operando com estado remoto criptografado em <strong>Amazon S3 + DynamoDB Lock</strong>.</li>
+<li><strong>Alta Disponibilidade Ativo-Ativo Multi-AZ:</strong> 2 instâncias EC2 <code>t3.large</code> (<code>app1</code> em <code>us-east-2a</code> e <code>app2</code> em <code>us-east-2b</code>) atrás de <strong>Application Load Balancer (ALB)</strong> com HTTPS (ACM), redirecionamento HTTP <code>301</code>, <strong>AWS WAFv2</strong>, <code>enforce_host_header = true</code> e <strong>health check profundo</strong> (<code>/health/ready</code> via <code>health-aggregator</code> com <code>HEALTH_STRICT_MODE=true</code>).</li>
+<li><strong>Mensageria Distribuída Resiliente (Topologia 2+1):</strong> cluster <strong>Redpanda v24.1.8</strong> com 3 brokers (<code>rp-0</code> em <code>app1</code>, <code>rp-1</code> em <code>app2</code>, <code>rp-2</code> na EC2 dedicada <code>compute_msg</code>), quórum Raft (<code>33145</code>), <strong>TLS + SASL/SCRAM-SHA-256</strong>, <strong>31 tópicos oficiais + 9 Dead Letter Topics (40 tópicos)</strong> com fator de replicação <code>3</code> e <code>min.insync.replicas=2</code>, além de <strong>Schema Registry embutido em modo <code>BACKWARD</code></strong> e <strong>Redis 7.4.6 compartilhado</strong> (<code>6379</code>) para denylist de tokens JWT.</li>
+<li><strong>Banco de Dados Gerenciado e Integração com Equipe de BD:</strong> <strong>Amazon RDS PostgreSQL 17 Multi-AZ</strong> (<code>db.t4g.medium</code>, <code>rds.force_ssl=1</code>, criptografia KMS, backup automático de 7 dias com PITR e rotação automática de credenciais ≤ 90 dias), com segregação estrita de roles (<code>portal_admin</code>, <code>portal_ddl</code>, 9x <code>svc_*</code>), acesso DBA exclusivo via túnel SSM e esteira automatizada de migrations conectada ao repositório <code>zzMaverick/BDSD</code>.</li>
+<li><strong>Segurança em Profundidade (Zero Trust):</strong> porta 22 (SSH) bloqueada em 100% dos Security Groups, acesso exclusivo via <strong>AWS SSM Session Manager</strong>, IAM de privilégio mínimo sem chaves estáticas nas EC2, <strong>AWS Secrets Manager</strong> com segregação de arquivos <code>.env</code>/<code>.env.usuarios</code>/<code>.env.admin</code> (<code>chmod 600</code>), 18 repositórios <strong>Amazon ECR</strong> imutáveis com <code>scan_on_push</code>, além de <strong>Gitleaks</strong> e <strong>Trivy (0 CRITICAL)</strong> bloqueantes na esteira de CI/CD.</li>
+<li><strong>Observabilidade Unificada (3 Pilares):</strong> logs estruturados JSON com <code>X-Correlation-Id</code>, métricas Prometheus/CloudWatch EMF e tracing distribuído OpenTelemetry (<strong>AWS X-Ray</strong> na nuvem; <strong>Prometheus, Alertmanager, Grafana, Loki, Promtail e Jaeger</strong> no ambiente simulado).</li>
+<li><strong>Recuperação de Desastres Comprovada (<code>RNF-37</code>):</strong> exercício real de reconstrução total (<code>full-env</code>) executado em <code>hml</code> em <code>07/12/2026</code>, alcançando <strong>RTO bruto de 51,60 minutos</strong> (e ~25 minutos líquidos de provisionamento automatizado), abaixo da meta de <strong>60 minutos</strong> (<code>docs/EVIDENCIA-EXERCICIO-RTO-hml.md</code>).</li>
+<li><strong>Governança de Custos (<code>RES-03</code>, <code>INF-10</code>):</strong> arquitetura ativa 24×7 estimada em <strong>US$ 419,90/mês</strong> (<strong>16% abaixo do teto de US$ 500/mês</strong>), protegida por <strong>AWS Budgets</strong> (alertas em 80% real e 100% projetado) e <strong>EventBridge Scheduler</strong> para desligamento noturno em <code>integracao</code>.</li>
+</ul>
+<hr>
+<h2 id="2-escopo-e-demarca-o-formal-de-jurisdi-o">2. Escopo e Demarcação Formal de Jurisdição</h2>
+<p>O documento oficial de requisitos do Portal B2B (<code>docs/03-REQUISITOS-PORTAL-B2B-v1.0.md</code>) define <strong>122 requisitos</strong> e <strong>14 Critérios Globais de Aceite (<code>CA-01</code> a <code>CA-14</code>)</strong>. Para assegurar clareza organizacional e evitar sobreposição entre os 9 grupos, a Equipe de Infraestrutura formalizou a matriz completa de fronteiras em <code>docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md</code>:</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Classificação quanto à Infraestrutura</th>
+<th>Quantidade</th>
+<th>Escopo Resumido</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Exclusivos da Infraestrutura</strong></td>
+<td><strong>45</strong></td>
+<td><code>RFI-01..07</code>, <code>RFI-10..11</code>, <code>RFI-13.1..16</code>, <code>INF-01..12</code>, <code>RNF-01..04</code>, <code>RNF-14</code>, <code>RNF-16</code>, <code>RNF-19</code>, <code>RNF-21..23</code>, <code>RNF-29..30</code>, <code>RNF-33</code>, <code>RNF-35..37</code>, <code>RNF-41</code>, <code>RNF-43</code>, <code>CT-E09</code></td>
+</tr>
+<tr>
+<td><strong>Compartilhados (Interface Infra ↔ Grupos)</strong></td>
+<td><strong>18</strong></td>
+<td><code>RF-15</code>, <code>RFI-12</code>, <code>RNF-05..09</code>, <code>RNF-11</code>, <code>RNF-20</code>, <code>RNF-25</code>, <code>RNF-26</code>, <code>RNF-28</code>, <code>RNF-31</code>, <code>RNF-32</code>, <code>RNF-34</code>, <code>RNF-42</code>, <code>CT-A07</code>, <code>CT-E07</code></td>
+</tr>
+<tr>
+<td><strong>Fora da Jurisdição da Infraestrutura</strong></td>
+<td><strong>59</strong></td>
+<td>Regras de negócio dos 9 microsserviços (<code>RF-*</code>), modelagem/DDL/RLS/backup de BD (<code>zzMaverick/BDSD</code>), implementação JWT/RBAC/LGPD (<code>Identity-Service</code>), front-end React/Vite (<code>portal-b2b-UI-UX</code>) e medição independente/k6 (QA)</td>
+</tr>
+<tr>
+<td><strong>Total do Projeto</strong></td>
+<td><strong>122</strong></td>
+<td>21 RF + 21 RFI + 12 INF + 8 SW + 43 RNF + 17 CT (+ 14 CA avaliados de forma independente pela equipe de QA)</td>
+</tr>
+</tbody></table></div>
+<blockquote><strong>Nota sobre o papel do Kit de Integração:</strong> os 9 boilerplates FastAPI em <code>services/*-service/</code>, os scripts de bootstrap em <code>database/</code> e as páginas base em <code>frontends/</code> existem neste repositório como <strong>aceleradores de simulação local e smoke tests da borda</strong>, garantindo que a infraestrutura seja 100% testável e reproduzível de forma independente sem usurpar a propriedade dos domínios dos demais grupos.</blockquote>
+<hr>
+<h2 id="3-descri-o-detalhada-do-trabalho-realizado">3. Descrição Detalhada do Trabalho Realizado</h2>
+<h3 id="3-1-infraestrutura-como-c-digo-terraform-aws-11-m-dulos-e-3-ambientes">3.1 Infraestrutura como Código (Terraform AWS — 11 Módulos e 3 Ambientes)</h3>
+<p>Toda a infraestrutura em nuvem foi declarada em Terraform (<code>&gt;= 1.7.0</code>, providers <code>aws ~&gt; 5.0</code>, <code>random ~&gt; 3.5</code>, <code>tls ~&gt; 4.0</code>) em <code>terraform/</code>, organizada em <strong>11 módulos desacoplados</strong> e <strong>3 ambientes parametrizados</strong> (<code>envs/integracao</code>, <code>envs/hml</code>, <code>envs/prod</code>), com tags padrão obrigatórias (<code>Projeto</code>, <code>Ambiente</code>, <code>Responsavel</code>) aplicadas via <code>default_tags</code>:</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Módulo Terraform</th>
+<th>Recursos Provisionados</th>
+<th>Requisitos Atendidos</th>
+</tr></thead><tbody>
+<tr>
+<td><code>modules/network</code></td>
+<td>VPC <code>10.0.0.0/16</code>, Internet Gateway, 1 NAT Gateway + EIP (<code>PA-01</code>), <strong>7 subnets em 2 AZs</strong> (<code>10.0.1.0/24</code>, <code>10.0.2.0/24</code> públicas; <code>10.0.10.0/24</code>, <code>10.0.11.0/24</code> app; <code>10.0.20.0/24</code> msg; <code>10.0.30.0/24</code>, <code>10.0.31.0/24</code> db) e route tables</td>
+<td><code>INF-01</code></td>
+</tr>
+<tr>
+<td><code>modules/security</code></td>
+<td>4 Security Groups (<code>alb_sg</code>, <code>app_sg</code>, <code>msg_sg</code>, <code>rds_sg</code>) com portas explícitas e <strong>zero porta 22</strong>; IAM Instance Profile das EC2 sem chaves estáticas; usuário <code>ci-deployer</code> (<code>ci_cd.tf</code>); grupo e políticas de acesso DBA via SSM (<code>dba.tf</code>)</td>
+<td><code>INF-02</code>, <code>INF-07</code>, <code>INF-08</code></td>
+</tr>
+<tr>
+<td><code>modules/alb</code></td>
+<td>Application Load Balancer público Multi-AZ, Target Group <code>:8080</code> com health check <code>/health/ready</code> (<code>interval=5s</code>, <code>unhealthy_threshold=3</code>), listener HTTP <code>80 → 301 HTTPS 443</code>, listener HTTPS <code>443</code> com ACM e <code>enforce_host_header=true</code>, <strong>AWS WAFv2</strong> (<code>CommonRuleSet</code> + <code>KnownBadInputsRuleSet</code>) e registro Route 53 condicional</td>
+<td><code>INF-03</code>, <code>RNF-02</code>, <code>RNF-05</code>, <code>RNF-16</code>, <code>RNF-22</code></td>
+</tr>
+<tr>
+<td><code>modules/compute_app</code></td>
+<td>2 instâncias EC2 <code>t3.large</code> (Ubuntu 22.04 via SSM Parameter Store), distribuídas em <code>us-east-2a</code> (<code>app1</code>) e <code>us-east-2b</code> (<code>app2</code>), volumes EBS <code>gp3</code> 50 GB criptografados por KMS, <strong>IMDSv2 obrigatório com <code>http_put_response_hop_limit = 2</code></strong>, bootstrap via <code>user_data_app.sh</code> e anexo ao Target Group</td>
+<td><code>INF-04</code>, <code>INF-12</code>, <code>RNF-01</code>, <code>RNF-04</code></td>
+</tr>
+<tr>
+<td><code>modules/compute_msg</code></td>
+<td>1 instância EC2 <code>t3.large</code> em subnet privada de mensageria (<code>10.0.20.0/24</code>), EBS <code>gp3</code> 50 GB KMS, IMDSv2 (<code>hop_limit=2</code>), bootstrap <code>user_data_msg.sh</code> para <strong>Redpanda <code>rp-2</code></strong>, <strong>Schema Registry</strong>, <strong>Redis 7.4.6</strong> e timer <code>ConsumerLag</code></td>
+<td><code>INF-05</code>, <code>INF-12</code></td>
+</tr>
+<tr>
+<td><code>modules/rds</code></td>
+<td><strong>Amazon RDS PostgreSQL 17</strong> (<code>db.t4g.medium</code>, <code>engine_version=&quot;17&quot;</code>, parameter group <code>postgres17</code> com <code>rds.force_ssl=1</code>), <strong>Multi-AZ ativo</strong>, <code>publicly_accessible=false</code>, storage <code>gp3</code> 50–200 GB criptografado por KMS, backup automático de 7 dias e PITR</td>
+<td><code>INF-06</code>, <code>RNF-20</code>, <code>RNF-38</code>, <code>RNF-39</code></td>
+</tr>
+<tr>
+<td><code>modules/secrets</code></td>
+<td>5 segredos no AWS Secrets Manager (<code>database</code>, <code>auth-jwt</code>, <code>redpanda</code>, <code>redis</code>, <code>usuarios-email</code>) por ambiente + Lambda e agendamento de <strong>rotação automática do RDS ≤ 90 dias</strong> (<code>enable_rds_rotation = true</code>)</td>
+<td><code>RNF-19</code>, <code>RNF-25</code>, <code>RES-13</code></td>
+</tr>
+<tr>
+<td><code>modules/observability</code></td>
+<td>Chave AWS KMS dedicada com <em>key policy</em> para CloudWatch Logs; <strong>4 Log Groups criptografados com retenção de 30 dias</strong> (<code>/apps</code>, <code>/redpanda</code>, <code>/rds</code>, <code>/rds-rotator</code>); tópico Amazon SNS; <strong>3 Alarmes</strong> (<code>UnHealthyHostCount &gt;= 1</code>, <code>DatabaseConnections &gt; 80</code>, <code>ConsumerLag &gt; 1000</code>); <strong>Dashboard CloudWatch de 12 widgets</strong></td>
+<td><code>RNF-29</code> a <code>RNF-36</code></td>
+</tr>
+<tr>
+<td><code>modules/ecr</code></td>
+<td><strong>18 repositórios Amazon ECR</strong> (<code>gateway</code>, <code>frontends</code>, 9 microsserviços e 7 repositórios <code>frontend-*</code>) com <code>image_tag_mutability = &quot;IMMUTABLE&quot;</code>, <code>scan_on_push = true</code> e política de lifecycle retendo as últimas 30 imagens</td>
+<td><code>INF-09</code>, <code>RNF-26</code>, <code>RNF-28</code></td>
+</tr>
+<tr>
+<td><code>modules/budgets</code></td>
+<td>Orçamento mensal de <strong>US$ 500</strong> com alertas por e-mail ao atingir <strong>80% do gasto real</strong> (US$ 400) e <strong>100% do gasto projetado</strong></td>
+<td><code>INF-10</code>, <code>RES-03</code></td>
+</tr>
+<tr>
+<td><code>modules/scheduler</code></td>
+<td>Agendamento via <strong>AWS EventBridge Scheduler</strong> em <code>integracao</code> (stop às <code>00:00 BRT</code>; start de RDS+<code>msg</code> às <code>09:50 BRT</code> e <code>app1</code>+<code>app2</code> às <code>09:58 BRT</code>), garantindo economia sem perder a configuração HA</td>
+<td><code>INF-10</code>, <code>RES-03</code></td>
+</tr>
+</tbody></table></div>
+<p>O estado do Terraform no ambiente <code>integracao</code> utiliza backend remoto em <strong>Amazon S3 criptografado e versionado</strong> (<code>portal-b2b-terraform-state-integracao</code>) com bloqueio concorrente em <strong>Amazon DynamoDB</strong> (<code>portal-b2b-terraform-locks-integracao</code>), provisionado via <code>scripts/aws-bootstrap-tfstate.sh</code>.</p>
+<h3 id="3-2-camada-de-borda-gateway-reverso-e-health-check-profundo">3.2 Camada de Borda, Gateway Reverso e Health Check Profundo</h3>
+<p>A borda combina o <strong>ALB gerenciado</strong> (terminação TLS 1.2/1.3, HTTP→HTTPS <code>301</code>, WAFv2 e restrição do cabeçalho <code>Host</code>) com o <strong>Gateway Nginx</strong> (<code>nginx:1.30-alpine</code>, build multi-stage <strong>non-root</strong> em <code>gateway/Dockerfile</code>) rodando em <code>app1</code> e <code>app2</code> na porta <code>8080</code> (e em <code>8080/8443</code> no ambiente local):</p>
+<ul>
+<li><strong>Roteamento unificado:</strong> encaminha todos os 9 prefixos <code>/api/v1/*</code> (incluindo rotas específicas do Identity-Service como <code>/api/v1/auth/</code>, <code>/api/v1/tenants</code>, <code>/api/v1/users/</code>, <code>/api/v1/economic-groups</code>, <code>/api/v1/platform/</code> e <code>/.well-known/jwks.json</code>) para as portas <code>8101</code> a <code>8109</code>, e os 7 subcaminhos de front-ends (<code>/usuarios/</code>, <code>/produtos/</code>, <code>/fornecimentos/</code>, <code>/demanda/</code>, <code>/negociacao/</code>, <code>/pedidos/</code>, <code>/logistica/</code>, com redirect <code>301</code> para barra final) para o container <code>frontends</code>.</li>
+<li><strong>Proteção L7 e cabeçalhos de segurança:</strong> extração do IP real do cliente via <code>X-Forwarded-For</code> confiando apenas no CIDR da VPC (<code>10.0.0.0/16</code>), <strong>rate limiting real de 100 req/s por IP com burst 50 → HTTP <code>429</code></strong> (<code>RNF-23</code>), <strong>limite de corpo HTTP de 1 MB → HTTP <code>413</code></strong> (<code>RNF-11</code>), timeout de <code>30s</code> (<code>CT-A07</code>), cabeçalhos <code>X-Content-Type-Options: nosniff</code>, <code>X-Frame-Options: SAMEORIGIN</code>, <code>Referrer-Policy</code>, <code>Permissions-Policy</code> e <code>Strict-Transport-Security</code> (condicional a HTTPS), além de CORS restrito sem curinga para o Identity-Service (<code>gateway/cors_identity_*.conf</code>).</li>
+<li><strong>Rastreabilidade:</strong> gera ou preserva <code>X-Correlation-Id</code> em toda requisição e devolve <code>X-Correlation-Id</code>, <code>X-Served-By</code> (identificando <code>app1</code> ou <code>app2</code>) e <code>X-Service-Name</code>.</li>
+<li><strong>Health Check Profundo Sanitizado (<code>gateway/healthcheck/app.py</code>):</strong> o serviço sidecar <code>health-aggregator</code> (<code>:8089</code>) valida simultaneamente conectividade com <strong>RDS PostgreSQL</strong>, quórum de brokers <strong>Redpanda</strong> e saúde dos <strong>9 microsserviços</strong> da instância quando <code>HEALTH_STRICT_MODE=true</code>. Em caso de falha de qualquer dependência crítica, devolve HTTP <code>503</code>, fazendo o ALB retirar a instância defeituosa em <strong>≤ 15 s</strong> (3 probes × 5 s) sem gerar erros <code>5xx</code> ao cliente. Na borda pública, detalhes internos de infraestrutura (IPs/hostnames) são sanitizados (<code>HEALTH_EXPOSE_DETAILS=false</code>) para evitar vazamento de topologia.</li>
+</ul>
+<h3 id="3-3-barramento-de-mensageria-redpanda-2-1-e-redis-compartilhado">3.3 Barramento de Mensageria Redpanda (2+1) e Redis Compartilhado</h3>
+<ul>
+<li><strong>Cluster Redpanda v24.1.8:</strong> 3 brokers (<code>rp-0</code> na <code>app1</code>, <code>rp-1</code> na <code>app2</code> e <code>rp-2</code> na EC2 dedicada <code>compute_msg</code>) configurados via <code>scripts/aws-setup-redpanda-cluster.sh</code> (AWS) e <code>docker-compose.yml</code> + <code>scripts/gen_certs.sh</code> (local), formando quórum Raft majoritário (2 de 3) na porta <code>33145</code>.</li>
+<li><strong>Segurança obrigatória:</strong> toda comunicação Kafka na porta <code>19092</code> exige <strong>TLS + SASL/SCRAM-SHA-256</strong> (conexões sem TLS/SASL são recusadas). Os certificados da CA e truststore PKCS#12 do Kafka UI são gerados e distribuídos de forma controlada.</li>
+<li><strong>Catálogo de 40 Tópicos (<code>CONTRACTS.md</code> e <code>scripts/init_topics.sh</code>):</strong></li>
+<li><strong>31 tópicos oficiais</strong> (3 partições, fator de replicação <code>3</code>, <code>min.insync.replicas=2</code>, <code>max.message.bytes=262144</code> = 256 KB): os 15 tópicos core de negócio (<code>CT-E09</code>), 6 tópicos de governança/estado do Identity-Service (sendo <code>empresa_atualizada</code> e <code>usuario_atualizado</code> com <code>cleanup.policy=compact</code>), 4 de Logística/Transporte, 4 de Fornecimento/Produtos, 1 de Compra/Demanda (<code>demanda_cancelada</code>) e 1 de Negociação/Pedidos (<code>pedido_temporario_solicitado</code>).</li>
+<li><strong>9 Dead Letter Topics</strong> (<code>&lt;servico&gt;.dlt</code>, 1 partição, RF=3, retenção estendida de <strong>14 dias</strong> = <code>1209600000 ms</code>, vs. <strong>7 dias</strong> nos tópicos regulares).</li>
+<li><strong>Schema Registry embutido</strong> na porta <code>18081</code> configurado em modo de compatibilidade <strong><code>BACKWARD</code></strong> (<code>CT-E07</code>).</li>
+<li><strong>Redis Compartilhado (<code>redis:7.4.6-alpine</code>):</strong> hospedado na EC2 <code>compute_msg</code> (<code>:6379</code>, AOF habilitado, <code>maxmemory 256mb</code>, política <code>volatile-lru</code>, senha no Secrets Manager), compartilhado entre <code>app1</code> e <code>app2</code> para manter a denylist de revogação imediata de tokens JWT do <code>usuarios-service</code>.</li>
+</ul>
+<h3 id="3-4-banco-de-dados-amazon-rds-postgresql-17-multi-az-e-integra-o-com-bd">3.4 Banco de Dados (Amazon RDS PostgreSQL 17 Multi-AZ) e Integração com BD</h3>
+<ul>
+<li>Provisionamento de <strong>Amazon RDS PostgreSQL 17 Multi-AZ</strong> (<code>db.t4g.medium</code>, storage <code>gp3</code> 50–200 GB criptografado, <code>rds.force_ssl=1</code>, backup automático 7 dias + PITR) com banco lógico <code>portal_b2b</code>.</li>
+<li><strong>Segregação de privilégios (<code>RFI-09.1</code> a <code>RFI-09.3</code>):</strong></li>
+<li><code>portal_admin</code>: restrita a tarefas administrativas, armazenada exclusivamente em <code>/opt/portal-b2b/.env.admin</code> (<code>chmod 600</code>), <strong>nunca exposta aos containers dos microsserviços</strong>.</li>
+<li><code>portal_ddl</code>: exclusiva para o pipeline de migrations SQL.</li>
+<li><strong>9 roles DML (<code>svc_usuarios</code> a <code>svc_transportadoras</code>)</strong>: uma por serviço, sem privilégios DDL em runtime (<code>AUTO_MIGRATE=false</code>), com pool limitado a <code>DB_POOL_MAX=5</code> por instância (máximo teórico de <code>9 × 2 × 5 = 90</code> conexões, abaixo do teto de 100 conexões do RDS).</li>
+<li><strong>Automação de Migrations e Acesso DBA:</strong></li>
+<li><code>scripts/aws-init-rds.sh</code> e <code>scripts/aws-migrate-rds.sh</code> (acionáveis pelo workflow <code>docs/templates/deploy-banco-bdsd.yml</code> no repositório <code>zzMaverick/BDSD</code>) adquirem lock exclusivo (<code>flock</code>), baixam o commit exato do repositório de BD, aplicam migrations versionadas com validação <code>SHA-256</code> em <code>public.schema_migrations</code> e reaplicam permissões das roles <code>svc_*</code> preservando regras de RLS e restrições por coluna.</li>
+<li>O módulo <code>terraform/modules/security/dba.tf</code> + guia <code>docs/GUIA-ACESSO-RDS-DBA.md</code> concedem aos integrantes da Equipe de BD acesso direto ao RDS via <strong>túnel SSM (<code>AWS-StartPortForwardingSessionToRemoteHost</code>)</strong> sem nunca expor o RDS à internet pública.</li>
+</ul>
+<h3 id="3-5-seguran-a-em-profundidade-e-segrega-o-operacional">3.5 Segurança em Profundidade e Segregação Operacional</h3>
+<ul>
+<li><strong>Zero SSH:</strong> nenhuma regra de Security Group permite porta 22 e nenhuma instância EC2 possui <code>key_name</code>. Todo gerenciamento remoto, deploy e port-forwarding passa pelo <strong>AWS Systems Manager Session Manager</strong> com auditoria IAM.</li>
+<li><strong>Segregação de Segredos nas EC2 (<code>scripts/aws-sync-env.sh</code>):</strong> os 5 segredos do AWS Secrets Manager são sincronizados em runtime em 3 arquivos distintos com permissão <code>chmod 600</code>:</li>
+</ul>
+<ol>
+<li><code>/opt/portal-b2b/.env</code>: variáveis dos microsserviços (sem <code>DB_ADMIN_*</code> e sem chaves privadas RSA).</li>
+<li><code>/opt/portal-b2b/.env.usuarios</code>: exclusivo do <code>usuarios-service</code> (chave RSA PEM multilinha, <code>JWT_KEY_ID</code>, <code>RESEND_API_KEY</code>, configurações de reset de senha).</li>
+<li><code>/opt/portal-b2b/.env.admin</code>: exclusivo das ferramentas administrativas (<code>docker-compose.admin.aws.yml</code>).</li>
+</ol>
+<ul>
+<li><strong>Ferramentas Administrativas Blindadas (<code>RNF-21</code>, <code>CA-08</code>):</strong> PgAdmin 4 (<code>5050</code>), Kafka UI (<code>8090</code>, com login obrigatório e TLS/SASL) e Uptime Kuma (<code>3001</code>) escutam estritamente em <code>127.0.0.1</code> tanto no kit local quanto na EC2 <code>app1</code> (acessadas na AWS exclusivamente via túnel SSM).</li>
+<li><strong>Segurança de Cadeia de Suprimentos:</strong> tags <code>:latest</code> proibidas em todos os arquivos Compose (<code>RNF-28</code>), repositórios ECR imutáveis com <code>scan_on_push = true</code>, varredura <strong>Gitleaks v8.21.2</strong> (zero credenciais no Git) e <strong>Trivy (0 vulnerabilidades CRITICAL)</strong> obrigatórias antes de qualquer deploy.</li>
+</ul>
+<h3 id="3-6-observabilidade-unificada-aws-e-local">3.6 Observabilidade Unificada (AWS e Local)</h3>
+<ul>
+<li><strong>Logs:</strong> todos os containers emitem logs JSON estruturados em <code>stdout</code>/<code>stderr</code> contendo <code>timestamp</code>, <code>level</code>, <code>service</code>, <code>correlationId</code> e <code>message</code>. Na AWS, enviados pelo driver Docker <code>awslogs</code> para 4 CloudWatch Log Groups criptografados com KMS e retenção exata de <strong>30 dias</strong> (<code>RNF-36</code>). No ambiente local, coletados pelo <strong>Promtail</strong> e indexados no <strong>Loki</strong>.</li>
+<li><strong>Métricas:</strong> na AWS, o <strong>CloudWatch Agent</strong> coleta métricas de sistema (CPU, RAM, disco e interface <code>ens5</code>), o sidecar <strong>ADOT Collector (<code>v0.40.1</code>)</strong> faz scrape dos endpoints <code>/metrics</code> dos 9 serviços convertendo-os para <strong>CloudWatch Embedded Metric Format (EMF)</strong> no namespace <code>PortalB2B/&lt;env&gt;</code>, e o timer <code>portal-b2b-kafka-lag.timer</code> (<code>scripts/aws-publish-kafka-lag.sh</code>) publica o <code>ConsumerLag</code> a cada 60 s no CloudWatch. No ambiente local, <strong>Prometheus</strong> realiza scrape a cada 15 s das 9 APIs e de 4 exporters (<code>cAdvisor</code>, <code>node-exporter</code>, <code>postgres-exporter</code>, <code>kafka-exporter</code>), alimentando <strong>Alertmanager</strong> (<code>observabilidade/alerts.yml</code>) e <strong>Grafana</strong> com dashboard pronto (<code>portal-b2b-overview.json</code>).</li>
+<li><strong>Traces Distribuídos:</strong> propagação de contexto W3C (<code>traceparent</code>) via HTTP e cabeçalhos Kafka, enviados via OTLP/HTTP (<code>:4318</code>) ao <strong>ADOT Collector → AWS X-Ray</strong> na nuvem e ao <strong>Jaeger</strong> (<code>127.0.0.1:16686</code>) localmente.</li>
+</ul>
+<h3 id="3-7-ci-cd-automa-o-operacional-e-templates-para-os-grupos">3.7 CI/CD, Automação Operacional e Templates para os Grupos</h3>
+<ul>
+<li><strong><code>.github/workflows/deploy-infra.yml</code>:</strong> executa Gitleaks, <code>scripts/infra-check.sh</code>, build do Gateway e <code>health-aggregator</code>, Trivy Scan (0 CRITICAL) e <strong>rolling update sequencial via SSM (<code>app1 → valida /health/ready == 200 → app2</code>)</strong> com <code>concurrency</code> lock para evitar corridas entre deploys.</li>
+<li><strong><code>.github/workflows/schedule-stop-start.yml</code>:</strong> controle manual/agendado de start/stop das EC2 e RDS na AWS.</li>
+<li><strong>Templates padronizados para as demais equipes (<code>docs/templates/</code>):</strong> <code>deploy-microservico.yml</code> (usado pelos grupos de domínio e UX/UI para build, Trivy, push no ECR e rolling update <code>app1 → app2</code> via <code>scripts/aws-deploy-service.sh</code>) e <code>deploy-banco-bdsd.yml</code> (usado pela Equipe de BD para aplicar migrations via SSM).</li>
+<li><strong>17 Scripts Operacionais + <code>Makefile</code> (<code>scripts/README.md</code>):</strong> incluindo <code>aws-ops.sh</code> (CLI centralizado de operação via SSM e GitHub Actions), <code>aws-demo-tests.sh</code> (suíte de validação ao vivo na AWS cobrindo borda, rate limit 429, payload 413, Redpanda 3 brokers, segurança e failover), <code>deploy.sh</code>, <code>rolling_update.sh</code> e <code>infra-check.sh</code>.</li>
+</ul>
+<h3 id="3-8-continuidade-de-neg-cios-e-evid-ncia-real-do-exerc-cio-de-dr-rto">3.8 Continuidade de Negócios e Evidência Real do Exercício de DR/RTO</h3>
+<p>Para comprovar objetivamente o requisito <strong><code>RNF-37</code> (RTO ≤ 60 min)</strong> seguindo a ordem estrita do runbook (<code>Rede → RDS → Redpanda/Redis → Aplicações → ALB /health/ready</code>), foi criado o script <code>scripts/aws-rto-exercise.sh</code> e executado um exercício real em modo <code>full-env</code> (criação completa do ambiente <code>hml</code> do zero) em <strong>07/12/2026</strong>:</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Fase do Runbook</th>
+<th>Início (UTC)</th>
+<th>Fim (UTC)</th>
+<th>Evidência Real AWS (<code>us-east-2</code>)</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>T1 — Rede, Segurança, Segredos e KMS</strong></td>
+<td><code>14:52:00Z</code></td>
+<td><code>15:10:55Z</code></td>
+<td>VPC <code>vpc-019e51ef7a478f900</code>, NAT GW, SGs sem SSH, KMS e Secrets Manager com rotação 90d</td>
+</tr>
+<tr>
+<td><strong>T2 — RDS PostgreSQL 17 Multi-AZ</strong></td>
+<td><code>14:52:32Z</code></td>
+<td><code>15:09:43Z</code></td>
+<td><code>portal-b2b-hml-rds</code> provisionado em <code>17m11s</code> (<code>MultiAZ=True</code>, criptografado, <code>rds.force_ssl=1</code>)</td>
+</tr>
+<tr>
+<td><strong>T3 — Mensageria (<code>msg</code> + Redpanda + Redis)</strong></td>
+<td><code>15:10:55Z</code></td>
+<td><code>15:43:13Z</code></td>
+<td>EC2 <code>msg-rp2</code> SSM Online, Redis <code>:6379</code> e Redpanda <code>:19092</code>/<code>:18081</code> operacionais</td>
+</tr>
+<tr>
+<td><strong>T4 — Borda ALB/WAF e Aplicações (<code>app1</code>/<code>app2</code>)</strong></td>
+<td><code>15:15:21Z</code></td>
+<td><code>15:30:00Z</code></td>
+<td>ALB + WAFv2 + EC2 <code>app1</code>/<code>app2</code> bootstrapped via SSM com ADOT, <code>health-aggregator</code> e Gateway</td>
+</tr>
+<tr>
+<td><strong>T5 — Validação Final (<code>/health/ready</code>)</strong></td>
+<td><code>15:43:26Z</code></td>
+<td><code>15:43:36Z</code></td>
+<td><code>GET /health/ready</code> retornou <strong><code>HTTP 200</code></strong> (<code>X-Served-By: app1</code>, <code>latencyMs: 1.99</code>, <code>database: UP</code>, <code>redpanda: UP</code>)</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>RTO Bruto Medido (incluindo 5 correções de IaC/script aplicadas durante o exercício):</strong> <strong>51,60 minutos (3.096 s)</strong> — <strong>APROVADO</strong> (meta ≤ 60 min).</li>
+<li><strong>Tempo Líquido de Provisionamento Automatizado:</strong> <strong>~25 minutos</strong>.</li>
+<li><strong>Melhorias incorporadas ao repositório a partir do exercício:</strong> isolamento de <code>create_ecr = false</code> em <code>hml</code>, correção de <em>race condition</em> <code>depends_on</code> na rotação RDS em <code>modules/secrets/main.tf</code>, encapsulamento <code>base64 | bash</code> para compatibilidade SSM/Ubuntu <code>dash</code>, ajuste de permissões/listener Redpanda (<code>chown 101:101</code>) e parametrização <code>app_instance_type</code> em <code>hml</code> respeitando a cota de vCPU da conta AWS. Ao final, <code>hml</code> foi destruído integralmente com <code>terraform destroy</code> sem afetar <code>integracao</code>.</li>
+</ul>
+<hr>
+<h2 id="4-justificativas-t-cnicas-das-decis-es-arquiteturais">4. Justificativas Técnicas das Decisões Arquiteturais</h2>
+<h3 id="4-1-architecture-decision-records-adrs-01-a-08">4.1 Architecture Decision Records (ADRs 01 a 08)</h3>
+<div class="table-wrap"><table><thead><tr>
+<th>ADR</th>
+<th>Decisão Adotada</th>
+<th>Alternativas Descartadas</th>
+<th>Justificativa Técnica e Trade-offs</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>ADR-01</strong></td>
+<td><strong>Docker Compose em EC2 Ubuntu 22.04 LTS</strong></td>
+<td>Amazon EKS; Amazon ECS Fargate</td>
+<td>EKS adiciona custo fixo de ~US$ 73/mês só no control plane + complexidade de operadores; Fargate para 28+ containers contínuos ultrapassaria US$ 400/mês apenas em computação (violando <code>RES-03</code>). Docker Compose em <code>t3.large</code> mantém custo previsível, <strong>paridade 1:1 entre PoC local e AWS</strong> e operação simples. <em>Trade-off:</em> exige scripts próprios de rolling update (<code>aws-deploy-service.sh</code>, <code>rolling_update.sh</code>), já entregues.</td>
+</tr>
+<tr>
+<td><strong>ADR-02</strong></td>
+<td><strong>Redpanda v24.1.8 (C++) autogerenciado</strong></td>
+<td>Amazon MSK; Apache Kafka JVM</td>
+<td>Amazon MSK com 3 brokers custaria US$ 250–350/mês, inviabilizando o teto de US$ 500; Kafka JVM exige alta RAM e ZooKeeper/KRaft pesado. Redpanda é escrito em C++ sem JVM, oferece compatibilidade 100% Kafka API, Raft nativo e <strong>Schema Registry embutido</strong> na porta <code>18081</code> sem custo de licença.</td>
+</tr>
+<tr>
+<td><strong>ADR-03</strong></td>
+<td><strong>Topologia Redpanda Híbrida 2+1 (<code>app1</code> + <code>app2</code> + <code>msg</code>)</strong></td>
+<td>3 instâncias EC2 dedicadas para mensageria; broker único</td>
+<td>Broker único violaria tolerância a falhas (<code>CA-04</code>, <code>RNF-42</code>); 3 EC2 exclusivas adicionariam ~US$ 120/mês. Co-hospedar <code>rp-0</code> (<code>app1</code>) e <code>rp-1</code> (<code>app2</code>) com <code>rp-2</code> dedicado em <code>compute_msg</code> fecha o <strong>quórum Raft de 3 nós</strong> com RF=3 e <code>min.insync.replicas=2</code>, tolerando a perda de qualquer VM individual com menor custo. <em>Mitigação:</em> <code>mem_limit: 1024m</code> para conter consumo de RAM em <code>app1</code>/<code>app2</code>.</td>
+</tr>
+<tr>
+<td><strong>ADR-04</strong></td>
+<td><strong>Amazon RDS PostgreSQL 17 Multi-AZ (<code>db.t4g.medium</code>)</strong></td>
+<td>PostgreSQL manual em EC2 (Patroni); Amazon Aurora</td>
+<td>PostgreSQL em EC2 aumenta risco operacional em failover/backup; Aurora eleva custos de I/O e instância mínima. RDS Multi-AZ Graviton2 fornece replicação síncrona física entre AZs, failover DNS automático em ~30–60 s, PITR nativo (<code>RPO ≤ 5 min</code>), backups de 7 dias e criptografia KMS por ~US$ 106,58/mês.</td>
+</tr>
+<tr>
+<td><strong>ADR-05</strong></td>
+<td><strong>Banco lógico único <code>portal_b2b</code> + Roles segregadas + Jurisdição BD (<code>BDSD</code>)</strong></td>
+<td>9 instâncias RDS separadas; superuser compartilhado</td>
+<td>9 RDS seriam financeira e operacionalmente inviáveis; superuser compartilhado violaria isolamento de domínios. Um banco lógico único com 9 roles DML (<code>svc_*</code>), <code>portal_ddl</code> exclusivo de migrations e <code>portal_admin</code> segregado garante segurança de privilégio mínimo, controle estrito de conexões (≤ 90 de 100) e autonomia total de modelagem para a Equipe de BD.</td>
+</tr>
+<tr>
+<td><strong>ADR-06</strong></td>
+<td><strong>Borda híbrida ALB (TLS/WAF) + Gateway Nginx + <code>health-aggregator</code></strong></td>
+<td>Nginx público direto em EC2; API Gateway gerenciado</td>
+<td>Nginx direto em EC2 exigiria IP público na camada de app e gestão manual de certificados; API Gateway aumentaria acoplamento proprietário. O ALB entrega HTTPS gerenciado (ACM), WAFv2 e failover Multi-AZ automático, enquanto o Nginx interno mantém paridade com o ambiente local (roteamento <code>/api/v1/*</code>, 7 front-ends, rate limit <code>429</code>, payload <code>413</code>, <code>X-Correlation-Id</code>) e delega o health check profundo ao <code>health-aggregator</code>.</td>
+</tr>
+<tr>
+<td><strong>ADR-07</strong></td>
+<td><strong>AWS SSM Session Manager (Zero SSH / Sem Bastion Host)</strong></td>
+<td>Bastion host público com SSH porta 22</td>
+<td>Bastion host amplia superfície de ataque, exige rotação de chaves <code>.pem</code> e custa mais uma EC2. O SSM Session Manager permite sessões shell e encaminhamento de portas (PgAdmin, Kafka UI, Uptime Kuma e túnel RDS para DBAs) autenticados via IAM e auditáveis sem abrir porta 22 em nenhum Security Group.</td>
+</tr>
+<tr>
+<td><strong>ADR-08</strong></td>
+<td><strong>Redis 7.4.6 compartilhado na EC2 <code>compute_msg</code></strong></td>
+<td>Redis local em <code>app1</code>; Amazon ElastiCache</td>
+<td>Redis local em <code>app1</code> quebraria a consistência da denylist JWT no logout em ativo-ativo (<code>app1</code>/<code>app2</code>) e violaria <code>RNF-04</code> na queda de <code>app1</code>. ElastiCache pressionaria o teto de US$ 500. Executar Redis (<code>256 MB</code>, AOF, senha no Secrets Manager) em <code>compute_msg</code> tem custo adicional zero, sobrevive à queda de <code>app1</code> ou <code>app2</code> e isola a porta <code>6379</code> apenas para <code>app_sg</code>. <em>Trade-off aceito:</em> queda de <code>compute_msg</code> é mitigada pelo TTL curto de 15 min dos access tokens (<code>RNF-17</code>).</td>
+</tr>
+</tbody></table></div>
+<h3 id="4-2-justificativa-de-decis-es-operacionais-e-desvios-formais-documentados">4.2 Justificativa de Decisões Operacionais e Desvios Formais Documentados</h3>
+<ol>
+<li><strong>Região <code>us-east-2</code> (Ohio) em vez de <code>us-east-1</code> (<code>RES-02</code>):</strong> imposta por restrição de <em>Service Control Policy</em> (SCP) da conta AWS acadêmica. Mantém a <strong>mesma tabela de preços</strong> de <code>us-east-1</code>, com AZs derivadas dinamicamente no Terraform (<code>us-east-2a</code> e <code>us-east-2b</code>), preservando portabilidade.</li>
+<li><strong>Atualização para PostgreSQL 17 (local e RDS):</strong> adotada para 100% de paridade com a modelagem física e recursos do repositório <code>zzMaverick/BDSD</code>, evitando divergências de sintaxe ou comportamento entre local e nuvem.</li>
+<li><strong>Expansão de 15 para 31 tópicos oficiais (+ 9 DLTs = 40 tópicos):</strong> os 15 tópicos originais de <code>CT-E09</code> foram preservados integralmente e acrescidos de 16 tópicos solicitados formalmente via issues pelas equipes produtoras (<code>#2</code>, <code>#3</code>, <code>#5</code>, <code>#8</code>, <code>#9</code>, <code>#10</code>, <code>#15</code>, <code>#20</code>), incluindo <code>cleanup.policy=compact</code> em <code>empresa_atualizada</code> e <code>usuario_atualizado</code> para permitir reconstrução de estado por serviços consumidores.</li>
+<li><strong>NAT Gateway único (<code>PA-01</code>):</strong> provisionado em <code>us-east-2a</code> para economizar ~US$ 42/mês e garantir folga de 16% abaixo do teto de US$ 500/mês. O módulo <code>network</code> permite ativação de um segundo NAT Gateway caso o orçamento de produção seja expandido.</li>
+<li><strong>DNS externo (<code>portal-b2b.printf-pedro.com.br</code>) + Route 53 opcional:</strong> elimina custo fixo de Hosted Zone em <code>integracao</code>, mantendo certificado ACM válido e suporte condicional a <code>aws_route53_record</code> em <code>modules/alb</code> quando <code>route53_zone_id</code> for fornecido.</li>
+<li><strong>IMDSv2 com <code>http_put_response_hop_limit = 2</code>:</strong> exigido porque o container <strong>ADOT Collector</strong> (em rede bridge Docker) precisa de 2 saltos para obter credenciais temporárias da IAM Role da EC2 ao exportar métricas EMF e traces X-Ray, mantendo a obrigatoriedade do IMDSv2 contra SSRF.</li>
+<li><strong>Sanitização de <code>/health/ready</code> e <code>enforce_host_header = true</code>:</strong> endurecimento de segurança aplicado na borda para recusar acesso pelo DNS cru do ALB (<code>HTTP 403</code>) e impedir que consultas externas exponham nomes internos de hosts RDS/Redpanda.</li>
+</ol>
+<hr>
+<h2 id="5-desenhos-da-arquitetura">5. Desenhos da Arquitetura</h2>
+<p>Todos os desenhos arquiteturais acompanham este pacote em formato <strong>vetorial SVG de alta resolução</strong> (além de um <strong>visualizador HTML interativo</strong> pronto para impressão/PDF e os <strong>códigos-fonte Mermaid editáveis</strong>) na pasta <code>desenhos-arquitetura/</code>:</p>
+<ol>
+<li><strong><code>desenhos-arquitetura/01-arquitetura-aws-infraestrutura.svg</code></strong> — Visão física e de rede Multi-AZ na AWS (<code>us-east-2</code>, VPC <code>10.0.0.0/16</code>, 7 subnets, WAFv2, ALB, IGW, NAT GW, EC2 <code>app1</code>/<code>app2</code>, EC2 <code>compute_msg</code> com Redpanda <code>rp-2</code> + Redis, RDS PostgreSQL 17 Multi-AZ e os 6 blocos de serviços gerenciados).</li>
+<li><strong><code>desenhos-arquitetura/02-arquitetura-local-simulada-poc.svg</code></strong> — Topologia completa da PoC local em Docker Compose (40 containers em <code>portal-net</code>, emulação da borda HTTPS/301, ativo-ativo <code>app1</code>+<code>app2</code> e extensão <code>app3</code>, PostgreSQL 17 primário/réplica, Redpanda 3x TLS/SASL, Redis, ferramentas admin em <code>127.0.0.1</code> e stack de observabilidade).</li>
+<li><strong><code>desenhos-arquitetura/03-fluxo-eventos-e-observabilidade.svg</code></strong> — Arquitetura do barramento Redpanda 2+1 (quórum Raft <code>33145</code>, 31 tópicos + 9 DLTs, Schema Registry <code>BACKWARD</code>) e pipeline unificado dos 3 pilares de observabilidade (AWS e Local).</li>
+<li><strong><code>desenhos-arquitetura/04-seguranca-e-cicd.svg</code></strong> — Matriz Zero Trust de defesa em 4 camadas (Borda, SGs sem SSH, IAM/Secrets Manager, Criptografia KMS/TLS) e esteira CI/CD GitHub Actions com Gitleaks, Trivy 0 CRITICAL, ECR imutável, Rolling Update SSM (<code>app1 → app2</code>) e resumo da evidência RTO.</li>
+<li><strong><code>desenhos-arquitetura/visualizar-diagramas.html</code></strong> — Painel único HTML para visualizar e imprimir os 4 diagramas em qualquer navegador sem internet.</li>
+<li><strong><code>desenhos-arquitetura/diagramas-mermaid.md</code></strong> — Código-fonte Mermaid de todos os diagramas, incluindo o <strong>diagrama de sequência ponta a ponta do negócio B2B</strong> e o <strong>fluxograma do Runbook DR</strong>.</li>
+</ol>
+<hr>
+<div class="diagrams-gallery">
+
+    <figure class="diagram-figure">
+      <div class="svg-box"><svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1020" viewBox="0 0 1480 1020">
+
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 500; fill: #475569; }
+      .zone-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; }
+      .box-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .box-sub { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; fill: #334155; }
+      .box-text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #334155; }
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace; font-size: 10px; fill: #1e293b; }
+      .badge { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .edge-label { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 600; fill: #1e293b; }
+      .footer { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #64748b; }
+    </style>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+    </marker>
+  </defs>
+
+<rect width="1480" height="1020" fill="#f8fafc"/>
+<text x="36" y="42" class="title">01. Arquitetura de Infraestrutura em Nuvem AWS — Portal B2B Distribuído</text>
+<text x="36" y="64" class="subtitle">Região us-east-2 (Ohio) | VPC 10.0.0.0/16 Multi-AZ (7 Subnets) | Ativo-Ativo + Redpanda 2+1 TLS/SASL + RDS PostgreSQL 17 Multi-AZ | Terraform IaC (11 módulos)</text>
+<g filter="url(#shadow)">
+  <rect x="36" y="88" width="220" height="74" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+  <path d="M 46 88 H 246 Q 256 88 256 98 V 118 H 36 V 98 Q 36 88 46 88 Z" fill="#334155"/>
+  <text x="48" y="108" class="box-title" style="fill:#ffffff;">Clientes B2B &amp; Browser</text>
+  <text x="48" y="136" class="box-text">Compradores, Fornecedores,</text>
+  <text x="48" y="151" class="box-text">Transportadoras, Admins e QA</text>
+  <text x="48" y="166" class="mono">HTTPS :443 | HTTP :80 -&gt; 301</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="310" y="88" width="285" height="74" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <path d="M 320 88 H 585 Q 595 88 595 98 V 118 H 310 V 98 Q 310 88 320 88 Z" fill="#1d4ed8"/>
+  <text x="322" y="108" class="box-title" style="fill:#ffffff;">DNS Público + ACM TLS</text>
+  <text x="322" y="136" class="mono">portal-b2b.printf-pedro.com.br</text>
+  <text x="322" y="151" class="box-text">Certificado ACM (TLS 1.2 / 1.3)</text>
+  <text x="322" y="166" class="box-text">Route 53 opcional em modules/alb</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="650" y="88" width="305" height="74" rx="10" fill="#ffffff" stroke="#e11d48" stroke-width="1.5"/>
+  <path d="M 660 88 H 945 Q 955 88 955 98 V 118 H 650 V 98 Q 650 88 660 88 Z" fill="#be123c"/>
+  <text x="662" y="108" class="box-title" style="fill:#ffffff;">AWS WAFv2 (Borda Camada 7)</text>
+  <rect x="891.0" y="94" width="56.0" height="18" rx="9" fill="#9f1239"/>
+  <text x="919.0" y="106.5" text-anchor="middle" class="badge">RNF-22</text>
+  <text x="662" y="136" class="box-text">AWSManagedRulesCommonRuleSet</text>
+  <text x="662" y="151" class="box-text">AWSManagedRulesKnownBadInputsRuleSet</text>
+  <text x="662" y="166" class="box-text">ALB enforce_host_header = true (403)</text>
+</g>
+<line x1="256" y1="125" x2="308" y2="125" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<line x1="595" y1="125" x2="648" y2="125" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)"/>
+
+  <rect x="36" y="198" width="1080" height="775" rx="12" fill="#eff6ff" stroke="#1e40af" stroke-width="1.6"/>
+  <rect x="48" y="187" width="627" height="22" rx="6" fill="#1e40af"/>
+  <text x="58" y="202" class="zone-title" style="fill:#ffffff;">VPC portal-b2b-&lt;env&gt;-vpc (10.0.0.0/16) — Multi-AZ us-east-2a &amp; us-east-2b (INF-01)</text>
+
+
+  <rect x="58" y="232" width="1036" height="128" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+  <rect x="70" y="221" width="553" height="22" rx="6" fill="#2563eb"/>
+  <text x="80" y="236" class="zone-title" style="fill:#ffffff;">Sub-redes Públicas — 10.0.1.0/24 (us-east-2a) &amp; 10.0.2.0/24 (us-east-2b)</text>
+
+<g filter="url(#shadow)">
+  <rect x="78" y="256" width="200" height="86" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="90" y="277" class="box-title">Internet Gateway (IGW)</text>
+  <text x="90" y="294" class="box-text">Rota pública 0.0.0.0/0</text>
+  <text x="90" y="309" class="box-text">Entrada exclusiva ALB 80/443</text>
+  <text x="90" y="324" class="box-text">Saída via NAT Gateway</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="312" y="256" width="460" height="86" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="324" y="277" class="box-title">Application Load Balancer (ALB Multi-AZ — alb_sg)</text>
+  <rect x="708.0" y="262" width="56.0" height="18" rx="9" fill="#1d4ed8"/>
+  <text x="736.0" y="274.5" text-anchor="middle" class="badge">INF-03</text>
+  <text x="324" y="294" class="box-text">Listeners: HTTP :80 (301 -&gt; HTTPS) | HTTPS :443 (ACM TLS 1.2/1.3)</text>
+  <text x="324" y="309" class="box-text">Target Group -&gt; HTTP :8080 | Health Check: GET /health/ready (5s x 3 = 15s)</text>
+  <text x="324" y="324" class="box-text">Sem porta 22 | Balanceamento Ativo-Ativo app1 &lt;-&gt; app2 (RFI-02, INF-03)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="806" y="256" width="266" height="86" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="818" y="277" class="box-title">NAT Gateway + Elastic IP</text>
+  <text x="818" y="294" class="box-text">Subnet Pública 1 (us-east-2a)</text>
+  <text x="818" y="309" class="box-text">Egress seguro das subnets privadas</text>
+  <text x="818" y="324" class="box-text">Premissa PA-01 (teto &lt;= US$ 500/mês)</text>
+</g>
+<path d="M 802 162 L 802 184 L 542 184 L 542 254" fill="none" stroke="#e11d48" stroke-width="2.2" marker-end="url(#arrow-rose)"/>
+
+  <rect x="609.0" y="175" width="126.1" height="18" rx="9" fill="#fff1f2" stroke="#fda4af" stroke-width="1"/>
+  <text x="672" y="187.5" text-anchor="middle" class="edge-label" style="fill:#9f1239;">HTTPS :443 filtrado</text>
+
+
+  <rect x="58" y="392" width="1036" height="245" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+  <rect x="70" y="381" width="952" height="22" rx="6" fill="#059669"/>
+  <text x="80" y="396" class="zone-title" style="fill:#ffffff;">Sub-redes Privadas de Aplicação — 10.0.10.0/24 (us-east-2a) &amp; 10.0.11.0/24 (us-east-2b) | app_sg (SEM IP público, SEM SSH :22)</text>
+
+<g filter="url(#shadow)">
+  <rect x="78" y="418" width="480" height="200" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.5"/>
+  <path d="M 88 418 H 548 Q 558 418 558 428 V 448 H 78 V 428 Q 78 418 88 418 Z" fill="#047857"/>
+  <text x="90" y="438" class="box-title" style="fill:#ffffff;">EC2 app1 — t3.large (us-east-2a | 2 vCPU, 8 GB, gp3 50 GB KMS)</text>
+  <rect x="494.0" y="424" width="56.0" height="18" rx="9" fill="#065f46"/>
+  <text x="522.0" y="436.5" text-anchor="middle" class="badge">AZ-A</text>
+  <text x="90" y="466" class="box-sub">Borda Interna &amp; Saúde:</text>
+  <text x="90" y="481" class="box-text">  • Gateway Nginx (:8080, non-root, rate limit 100r/s-&gt;429, 1MB-&gt;413, HSTS)</text>
+  <text x="90" y="496" class="box-text">  • health-aggregator (:8089, HEALTH_STRICT_MODE=true -&gt; RDS+RP+9 APIs)</text>
+  <text x="90" y="511" class="box-sub">Aplicação (Imagens imutáveis Amazon ECR — mem_limit 384m):</text>
+  <text x="90" y="526" class="box-text">  • 9 Microsserviços (:8101..:8109) + container frontends (:80, 7 subcaminhos)</text>
+  <text x="90" y="541" class="box-sub">Mensageria &amp; Observabilidade (IMDSv2 hop_limit=2):</text>
+  <text x="90" y="556" class="box-text">  • Redpanda Broker rp-0 (:19092 TLS/SASL, Raft :33145) — Topologia 2+1</text>
+  <text x="90" y="571" class="box-text">  • ADOT Collector (OTLP-&gt;X-Ray, /metrics-&gt;CW EMF) + CW Agent + Admin UIs (127.0.0.1)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="594" y="418" width="480" height="200" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.5"/>
+  <path d="M 604 418 H 1064 Q 1074 418 1074 428 V 448 H 594 V 428 Q 594 418 604 418 Z" fill="#047857"/>
+  <text x="606" y="438" class="box-title" style="fill:#ffffff;">EC2 app2 — t3.large (us-east-2b | 2 vCPU, 8 GB, gp3 50 GB KMS)</text>
+  <rect x="1010.0" y="424" width="56.0" height="18" rx="9" fill="#065f46"/>
+  <text x="1038.0" y="436.5" text-anchor="middle" class="badge">AZ-B</text>
+  <text x="606" y="466" class="box-sub">Borda Interna &amp; Saúde (Paridade Ativo-Ativo):</text>
+  <text x="606" y="481" class="box-text">  • Gateway Nginx (:8080, X-Served-By: app2, X-Correlation-Id, timeout 30s)</text>
+  <text x="606" y="496" class="box-text">  • health-aggregator (:8089, HEALTH_STRICT_MODE=true -&gt; failover &lt;= 15s)</text>
+  <text x="606" y="511" class="box-sub">Aplicação (Imagens imutáveis Amazon ECR — mem_limit 384m):</text>
+  <text x="606" y="526" class="box-text">  • 9 Microsserviços (:8101..:8109) + container frontends (:80, 7 subcaminhos)</text>
+  <text x="606" y="541" class="box-sub">Mensageria &amp; Observabilidade (IMDSv2 hop_limit=2):</text>
+  <text x="606" y="556" class="box-text">  • Redpanda Broker rp-1 (:19092 TLS/SASL, Raft :33145) — Topologia 2+1</text>
+  <text x="606" y="571" class="box-text">  • ADOT Collector (OTLP-&gt;X-Ray, /metrics-&gt;CW EMF) + CloudWatch Agent</text>
+</g>
+<path d="M 465 342 L 465 372 L 318 372 L 318 416" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<path d="M 615 342 L 615 372 L 834 372 L 834 416" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <rect x="326.9" y="363" width="126.1" height="18" rx="9" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="390" y="375.5" text-anchor="middle" class="edge-label" style="fill:#1d4ed8;">HTTP :8080 (alb_sg)</text>
+
+
+  <rect x="662.0" y="363" width="126.1" height="18" rx="9" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="725" y="375.5" text-anchor="middle" class="edge-label" style="fill:#1d4ed8;">HTTP :8080 (alb_sg)</text>
+
+<line x1="558" y1="560" x2="592" y2="560" stroke="#d97706" stroke-width="2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+
+  <rect x="58" y="672" width="470" height="282" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+  <rect x="70" y="661" width="479" height="22" rx="6" fill="#d97706"/>
+  <text x="80" y="676" class="zone-title" style="fill:#ffffff;">Subnet Privada Mensageria — 10.0.20.0/24 (us-east-2a) | msg_sg</text>
+
+<g filter="url(#shadow)">
+  <rect x="78" y="700" width="430" height="236" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+  <path d="M 88 700 H 498 Q 508 700 508 710 V 730 H 78 V 710 Q 78 700 88 700 Z" fill="#b45309"/>
+  <text x="90" y="720" class="box-title" style="fill:#ffffff;">EC2 mensageria (rp-2) — t3.large (gp3 50 GB KMS)</text>
+  <rect x="444.0" y="706" width="56.0" height="18" rx="9" fill="#92400e"/>
+  <text x="472.0" y="718.5" text-anchor="middle" class="badge">INF-05</text>
+  <text x="90" y="748" class="box-sub">Cluster Redpanda v24.1.8 (Quórum Raft 2+1):</text>
+  <text x="90" y="763" class="box-text">  • Broker rp-2 (:19092 TLS + SASL/SCRAM-SHA-256)</text>
+  <text x="90" y="778" class="box-text">  • Raft RPC (:33145) sincronizado com rp-0 (app1) e rp-1 (app2)</text>
+  <text x="90" y="793" class="box-text">  • 31 tópicos oficiais (RF=3, min.insync.replicas=2) + 9 DLTs (14d)</text>
+  <text x="90" y="808" class="box-text">  • Schema Registry embutido (:18081 — política BACKWARD)</text>
+  <text x="90" y="823" class="box-sub">Redis Compartilhado (Denylist Identity-Service — ADR-08):</text>
+  <text x="90" y="838" class="box-text">  • redis:7.4.6-alpine (:6379, AOF, 256 MB, senha Secrets Manager)</text>
+  <text x="90" y="853" class="box-sub">Telemetria Dedicada:</text>
+  <text x="90" y="868" class="box-text">  • systemd timer 60s -&gt; ConsumerLag no CloudWatch + CW Agent</text>
+</g>
+
+  <rect x="556" y="672" width="538" height="282" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <rect x="568" y="661" width="575" height="22" rx="6" fill="#7c3aed"/>
+  <text x="578" y="676" class="zone-title" style="fill:#ffffff;">Subnets Privadas Banco — 10.0.30.0/24 (AZ-A) &amp; 10.0.31.0/24 (AZ-B) | rds_sg</text>
+
+<g filter="url(#shadow)">
+  <rect x="576" y="700" width="252" height="236" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <path d="M 586 700 H 818 Q 828 700 828 710 V 730 H 576 V 710 Q 576 700 586 700 Z" fill="#6d28d9"/>
+  <text x="588" y="720" class="box-title" style="fill:#ffffff;">RDS PostgreSQL 17 (Primário)</text>
+  <rect x="756.4" y="706" width="63.6" height="18" rx="9" fill="#5b21b6"/>
+  <text x="788.2" y="718.5" text-anchor="middle" class="badge">Multi-AZ</text>
+  <text x="588" y="748" class="mono">db.t4g.medium (us-east-2a)</text>
+  <text x="588" y="763" class="box-text">Banco lógico: portal_b2b</text>
+  <text x="588" y="778" class="box-text">Storage gp3 50–200 GB (KMS)</text>
+  <text x="588" y="793" class="box-text">rds.force_ssl = 1 (TLS obrig.)</text>
+  <text x="588" y="808" class="box-text">Backup auto 7 dias + PITR</text>
+  <text x="588" y="823" class="box-text">Roles segregadas:</text>
+  <text x="588" y="838" class="box-text">  portal_admin | portal_ddl</text>
+  <text x="588" y="853" class="box-text">  9x svc_* (DML, pool&lt;=5)</text>
+  <text x="588" y="868" class="box-text">Modelagem/DDL: zzMaverick/BDSD</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="846" y="700" width="228" height="236" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <path d="M 856 700 H 1064 Q 1074 700 1074 710 V 730 H 846 V 710 Q 846 700 856 700 Z" fill="#7c3aed"/>
+  <text x="858" y="720" class="box-title" style="fill:#ffffff;">RDS PostgreSQL 17 (Standby)</text>
+  <rect x="1010.0" y="706" width="56.0" height="18" rx="9" fill="#5b21b6"/>
+  <text x="1038.0" y="718.5" text-anchor="middle" class="badge">INF-06</text>
+  <text x="858" y="748" class="mono">db.t4g.medium (us-east-2b)</text>
+  <text x="858" y="763" class="box-text">Replicação síncrona física</text>
+  <text x="858" y="778" class="box-text">Failover automático (~30–60s)</text>
+  <text x="858" y="793" class="box-text">Comutação DNS transparente</text>
+  <text x="858" y="808" class="box-text">publicly_accessible = false</text>
+  <text x="858" y="823" class="box-text">Acesso exclusivo via app_sg</text>
+  <text x="858" y="838" class="box-text">  (porta 5432 TLS)</text>
+  <text x="858" y="853" class="box-text">Acesso DBA: túnel SSM via app1</text>
+  <text x="858" y="868" class="box-text">Rotação senha &lt;= 90d (Lambda)</text>
+</g>
+<line x1="828" y1="818" x2="844" y2="818" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow-purple)"/>
+<path d="M 220 618 L 220 698" fill="none" stroke="#d97706" stroke-width="2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+
+  <rect x="71.4" y="645" width="297.2" height="18" rx="9" fill="#fffbeb" stroke="#fcd34d" stroke-width="1"/>
+  <text x="220" y="657.5" text-anchor="middle" class="edge-label" style="fill:#92400e;">Kafka 19092 / Raft 33145 / SR 18081 / Redis 6379</text>
+
+<path d="M 465 618 L 465 648 L 660 648 L 660 698" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+<path d="M 740 618 L 740 698" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+
+  <rect x="598.6" y="645" width="202.8" height="18" rx="9" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1"/>
+  <text x="700" y="657.5" text-anchor="middle" class="edge-label" style="fill:#5b21b6;">TCP :5432 TLS (app_sg -&gt; rds_sg)</text>
+
+<path d="M 625 618 L 625 640 L 420 640 L 420 698" fill="none" stroke="#d97706" stroke-width="1.8" stroke-dasharray="5 3" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+
+  <rect x="1140" y="88" width="306" height="885" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <rect x="1152" y="77" width="294" height="22" rx="6" fill="#475569"/>
+  <text x="1162" y="92" class="zone-title" style="fill:#ffffff;">Serviços Gerenciados AWS &amp; Governança</text>
+
+<g filter="url(#shadow)">
+  <rect x="1160" y="122" width="266" height="118" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M 1170 122 H 1416 Q 1426 122 1426 132 V 152 H 1160 V 132 Q 1160 122 1170 122 Z" fill="#334155"/>
+  <text x="1172" y="142" class="box-title" style="fill:#ffffff;">AWS Secrets Manager + Lambda</text>
+  <rect x="1362.0" y="128" width="56.0" height="18" rx="9" fill="#0f172a"/>
+  <text x="1390.0" y="140.5" text-anchor="middle" class="badge">RNF-19</text>
+  <text x="1172" y="170" class="box-text">5 segredos por ambiente (RNF-19):</text>
+  <text x="1172" y="185" class="box-text">  database, auth-jwt, redpanda,</text>
+  <text x="1172" y="200" class="box-text">  redis, usuarios-email</text>
+  <text x="1172" y="215" class="box-text">Rotação automática RDS &lt;= 90 dias</text>
+  <text x="1172" y="230" class="box-text">Injeção runtime via aws-sync-env.sh</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1160" y="256" width="266" height="118" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M 1170 256 H 1416 Q 1426 256 1426 266 V 286 H 1160 V 266 Q 1160 256 1170 256 Z" fill="#0f766e"/>
+  <text x="1172" y="276" class="box-title" style="fill:#ffffff;">AWS SSM Session Manager</text>
+  <rect x="1362.0" y="262" width="56.0" height="18" rx="9" fill="#115e59"/>
+  <text x="1390.0" y="274.5" text-anchor="middle" class="badge">INF-07</text>
+  <text x="1172" y="304" class="box-text">Zero SSH (porta 22 bloqueada)</text>
+  <text x="1172" y="319" class="box-text">Shell e port-forwarding auditados</text>
+  <text x="1172" y="334" class="box-text">Túneis 127.0.0.1: PgAdmin (5050),</text>
+  <text x="1172" y="349" class="box-text">  Kafka UI (8090), Uptime Kuma (3001)</text>
+  <text x="1172" y="364" class="box-text">Deploy remoto + Túnel RDS para DBA</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1160" y="390" width="266" height="118" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M 1170 390 H 1416 Q 1426 390 1426 400 V 420 H 1160 V 400 Q 1160 390 1170 390 Z" fill="#1d4ed8"/>
+  <text x="1172" y="410" class="box-title" style="fill:#ffffff;">Amazon ECR (18 Repositórios)</text>
+  <rect x="1362.0" y="396" width="56.0" height="18" rx="9" fill="#1e3a8a"/>
+  <text x="1390.0" y="408.5" text-anchor="middle" class="badge">INF-09</text>
+  <text x="1172" y="438" class="box-text">9 serviços + gateway + frontends</text>
+  <text x="1172" y="453" class="box-text">  + 7 repos frontend-*</text>
+  <text x="1172" y="468" class="box-text">image_tag_mutability = IMMUTABLE</text>
+  <text x="1172" y="483" class="box-text">scan_on_push = true (Trivy CI)</text>
+  <text x="1172" y="498" class="box-text">Lifecycle: retenção de 30 imagens</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1160" y="524" width="266" height="134" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M 1170 524 H 1416 Q 1426 524 1426 534 V 554 H 1160 V 534 Q 1160 524 1170 524 Z" fill="#6d28d9"/>
+  <text x="1172" y="544" class="box-title" style="fill:#ffffff;">CloudWatch + X-Ray + KMS + SNS</text>
+  <rect x="1342.0" y="530" width="76.0" height="18" rx="9" fill="#4c1d95"/>
+  <text x="1380.0" y="542.5" text-anchor="middle" class="badge">RNF-29..36</text>
+  <text x="1172" y="572" class="box-text">4 Log Groups KMS (retenção 30d):</text>
+  <text x="1172" y="587" class="box-text">  apps, redpanda, rds, rds-rotator</text>
+  <text x="1172" y="602" class="box-text">Dashboard (12 widgets) + EMF</text>
+  <text x="1172" y="617" class="box-text">Traces distribuídos AWS X-Ray</text>
+  <text x="1172" y="632" class="box-text">3 Alarmes SNS: UnHealthyHost&gt;=1,</text>
+  <text x="1172" y="647" class="box-text">  DBConns&gt;80, ConsumerLag&gt;1000</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1160" y="674" width="266" height="128" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M 1170 674 H 1416 Q 1426 674 1426 684 V 704 H 1160 V 684 Q 1160 674 1170 674 Z" fill="#475569"/>
+  <text x="1172" y="694" class="box-title" style="fill:#ffffff;">IAM Privilégio Mínimo + S3 State</text>
+  <rect x="1348.2" y="680" width="69.8" height="18" rx="9" fill="#1e293b"/>
+  <text x="1383.1" y="692.5" text-anchor="middle" class="badge">INF-08/11</text>
+  <text x="1172" y="722" class="box-text">EC2 Instance Profile (sem keys)</text>
+  <text x="1172" y="737" class="box-text">Usuário ci-deployer (GitHub Actions)</text>
+  <text x="1172" y="752" class="box-text">Grupo IAM DBA (túnel SSM RDS)</text>
+  <text x="1172" y="767" class="box-text">Backend remoto Terraform:</text>
+  <text x="1172" y="782" class="box-text">  S3 criptografado + DynamoDB Lock</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1160" y="818" width="266" height="136" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M 1170 818 H 1416 Q 1426 818 1426 828 V 848 H 1160 V 828 Q 1160 818 1170 818 Z" fill="#b45309"/>
+  <text x="1172" y="838" class="box-title" style="fill:#ffffff;">AWS Budgets + EventBridge</text>
+  <rect x="1362.0" y="824" width="56.0" height="18" rx="9" fill="#78350f"/>
+  <text x="1390.0" y="836.5" text-anchor="middle" class="badge">INF-10</text>
+  <text x="1172" y="866" class="box-text">Teto mensal: US$ 500 (RES-03)</text>
+  <text x="1172" y="881" class="box-text">Estimativa ativa: US$ 419,90/mês</text>
+  <text x="1172" y="896" class="box-text">Alertas SNS: 80% real / 100% prev.</text>
+  <text x="1172" y="911" class="box-text">EventBridge Scheduler (integracao):</text>
+  <text x="1172" y="926" class="box-text">  Stop 00:00 | Start 09:50/09:58 BRT</text>
+</g>
+<line x1="1116" y1="490" x2="1140" y2="490" stroke="#475569" stroke-width="2" stroke-dasharray="4 3" marker-start="url(#arrow-dark)" marker-end="url(#arrow-dark)"/>
+<text x="36" y="1002" class="footer">Equipe de Infraestrutura e DevOps (Pedro Cardoso da Mata, Antoniel Brito Andrade, Flaelisnanda Oliveira dos Santos Dacio) — Sistemas Distribuídos 2026 | Portal B2B</text>
+</svg></div>
+      <figcaption>Figura 1 — Arquitetura Física e de Rede Multi-AZ na AWS (us-east-2) (<code>desenhos-arquitetura/01-arquitetura-aws-infraestrutura.svg</code>)</figcaption>
+    </figure>
+    
+
+    <figure class="diagram-figure">
+      <div class="svg-box"><svg xmlns="http://www.w3.org/2000/svg" width="1480" height="960" viewBox="0 0 1480 960">
+
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 500; fill: #475569; }
+      .zone-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; }
+      .box-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .box-sub { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; fill: #334155; }
+      .box-text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #334155; }
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace; font-size: 10px; fill: #1e293b; }
+      .badge { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .edge-label { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 600; fill: #1e293b; }
+      .footer { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #64748b; }
+    </style>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+    </marker>
+  </defs>
+
+<rect width="1480" height="960" fill="#f8fafc"/>
+<text x="36" y="42" class="title">02. Arquitetura do Ambiente Local Simulado (PoC Docker Compose — 40 Containers)</text>
+<text x="36" y="64" class="subtitle">Reprodução integral em máquina local via make deploy / docker compose up | Rede isolada portal-net | Paridade arquitetural com a nuvem AWS</text>
+<g filter="url(#shadow)">
+  <rect x="36" y="86" width="430" height="74" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <path d="M 46 86 H 456 Q 466 86 466 96 V 116 H 36 V 96 Q 36 86 46 86 Z" fill="#1d4ed8"/>
+  <text x="48" y="106" class="box-title" style="fill:#ffffff;">Acesso Público Simulado (Borda Local)</text>
+  <text x="48" y="134" class="mono">http://localhost:8080  --&gt;  301 Moved Permanently</text>
+  <text x="48" y="149" class="mono">https://localhost:8443 (TLS 1.2/1.3 autoassinado)</text>
+  <text x="48" y="164" class="box-text">Testes via navegador, curl -k e scripts/infra-check.sh</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="510" y="86" width="934" height="74" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+  <path d="M 520 86 H 1434 Q 1444 86 1444 96 V 116 H 510 V 96 Q 510 86 520 86 Z" fill="#334155"/>
+  <text x="522" y="106" class="box-title" style="fill:#ffffff;">Painéis Administrativos &amp; Observabilidade — Escuta Estrita em 127.0.0.1 (RNF-21, CA-08)</text>
+  <rect x="1341.4" y="92" width="94.6" height="18" rx="9" fill="#0f172a"/>
+  <text x="1388.7" y="104.5" text-anchor="middle" class="badge">Loopback Only</text>
+  <text x="522" y="134" class="mono">PgAdmin 4: 127.0.0.1:5050  |  Kafka UI (login+SASL_SSL): 127.0.0.1:8090  |  Uptime Kuma: 127.0.0.1:3001</text>
+  <text x="522" y="149" class="mono">Grafana: 127.0.0.1:3000    |  Prometheus: 127.0.0.1:9090  |  Alertmanager: 127.0.0.1:9093  |  Jaeger: 127.0.0.1:16686</text>
+  <text x="522" y="164" class="mono">PostgreSQL 17 direto: 127.0.0.1:5432 (primário) / :5433 (réplica)  |  Redpanda: 127.0.0.1:19092  |  Redis: 127.0.0.1:6379</text>
+</g>
+
+  <rect x="36" y="192" width="1408" height="725" rx="12" fill="#f8fafc" stroke="#0f172a" stroke-width="1.6"/>
+  <rect x="48" y="181" width="745" height="22" rx="6" fill="#0f172a"/>
+  <text x="58" y="196" class="zone-title" style="fill:#ffffff;">Docker Bridge Network: portal-net (docker-compose.yml + override opcional docker-compose.app3.yml)</text>
+
+<g filter="url(#shadow)">
+  <rect x="60" y="224" width="410" height="118" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <path d="M 70 224 H 460 Q 470 224 470 234 V 254 H 60 V 234 Q 60 224 70 224 Z" fill="#1e40af"/>
+  <text x="72" y="244" class="box-title" style="fill:#ffffff;">Gateway Nginx (portal-b2b-gateway — non-root)</text>
+  <rect x="386.0" y="230" width="76.0" height="18" rx="9" fill="#1d4ed8"/>
+  <text x="424.0" y="242.5" text-anchor="middle" class="badge">RFI-01..05</text>
+  <text x="72" y="272" class="box-text">Emula ALB + WAF básico (nginx:1.30-alpine)</text>
+  <text x="72" y="287" class="box-text">HTTP :8080 -&gt; 301 HTTPS :8443 | X-Correlation-Id + X-Served-By</text>
+  <text x="72" y="302" class="box-text">Rate limit 100r/s burst=50 -&gt; 429 | Payload max 1 MB -&gt; 413</text>
+  <text x="72" y="317" class="box-text">Roteamento /api/v1/* (9 APIs) + 7 subcaminhos front-ends</text>
+  <text x="72" y="332" class="box-text">Upstreams configuráveis: default.conf (app1+app2) / app3.conf</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="502" y="224" width="380" height="118" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <path d="M 512 224 H 872 Q 882 224 882 234 V 254 H 502 V 234 Q 502 224 512 224 Z" fill="#047857"/>
+  <text x="514" y="244" class="box-title" style="fill:#ffffff;">Health Aggregator (:8089)</text>
+  <rect x="818.0" y="230" width="56.0" height="18" rx="9" fill="#065f46"/>
+  <text x="846.0" y="242.5" text-anchor="middle" class="badge">RNF-05</text>
+  <text x="514" y="272" class="box-text">GET /health/live, /health/ready, /version</text>
+  <text x="514" y="287" class="box-text">Checagem profunda (RNF-05): pg-primary,</text>
+  <text x="514" y="302" class="box-text">  cluster Redpanda (3 brokers) e 9 APIs (app1/app2)</text>
+  <text x="514" y="317" class="box-text">Endpoints /health/ready/app1 e /health/ready/app2</text>
+  <text x="514" y="332" class="box-text">Usado por deploy.sh e rolling_update.sh</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="914" y="224" width="506" height="118" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+  <path d="M 924 224 H 1410 Q 1420 224 1420 234 V 254 H 914 V 234 Q 914 224 924 224 Z" fill="#0369a1"/>
+  <text x="926" y="244" class="box-title" style="fill:#ffffff;">Container frontends (:80) + 7 Domínios</text>
+  <rect x="1356.0" y="230" width="56.0" height="18" rx="9" fill="#075985"/>
+  <text x="1384.0" y="242.5" text-anchor="middle" class="badge">RFI-05</text>
+  <text x="926" y="272" class="box-text">Serve /usuarios/, /produtos/, /fornecimentos/, /demanda/,</text>
+  <text x="926" y="287" class="box-text">  /negociacao/, /pedidos/ e /logistica/ atrás do Gateway</text>
+  <text x="926" y="302" class="box-text">Páginas base geradas + módulo completo de logística para smoke tests</text>
+  <text x="926" y="317" class="box-text">Na AWS, substituído automaticamente pelo deploy da equipe UX/UI</text>
+</g>
+<line x1="250" y1="160" x2="250" y2="222" stroke="#2563eb" stroke-width="2.2" marker-end="url(#arrow-blue)"/>
+<line x1="470" y1="283" x2="500" y2="283" stroke="#059669" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+<path d="M 470 250 L 896 250 L 896 280 L 912 280" fill="none" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrow-blue)"/>
+
+  <rect x="60" y="376" width="1360" height="168" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+  <rect x="72" y="365" width="856" height="22" rx="6" fill="#059669"/>
+  <text x="82" y="380" class="zone-title" style="fill:#ffffff;">Camada Ativo-Ativo de Microsserviços (18 containers base: app1 + app2 | +9 opcionais com docker-compose.app3.yml)</text>
+
+<g filter="url(#shadow)">
+  <rect x="80" y="404" width="540" height="124" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.5"/>
+  <text x="92" y="425" class="box-title">Nó app1 — 9 Boilerplates FastAPI (Portas :8101 a :8109)</text>
+  <rect x="523.6" y="410" width="88.4" height="18" rx="9" fill="#047857"/>
+  <text x="567.8" y="422.5" text-anchor="middle" class="badge">9 containers</text>
+  <text x="92" y="442" class="mono">app1-usuarios(:8101)  app1-produtos(:8102)  app1-fornecimentos(:8103)</text>
+  <text x="92" y="457" class="mono">app1-demanda(:8104)   app1-mercado(:8105)   app1-negociacao(:8106)</text>
+  <text x="92" y="472" class="mono">app1-pedidos(:8107)   app1-logistica(:8108) app1-transportadoras(:8109)</text>
+  <text x="92" y="487" class="box-text">Recursos comuns (services/common): /health*, /metrics, /docs, OTel, RFC 7807, JSON logs</text>
+  <text x="92" y="502" class="box-text">Pool máximo DB_POOL_MAX=5 | restart: unless-stopped | healthcheck nativo</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="640" y="404" width="540" height="124" rx="10" fill="#ffffff" stroke="#10b981" stroke-width="1.5"/>
+  <text x="652" y="425" class="box-title">Nó app2 — 9 Boilerplates FastAPI (Portas :8101 a :8109)</text>
+  <rect x="1083.6" y="410" width="88.4" height="18" rx="9" fill="#047857"/>
+  <text x="1127.8" y="422.5" text-anchor="middle" class="badge">9 containers</text>
+  <text x="652" y="442" class="mono">app2-usuarios(:8101)  app2-produtos(:8102)  app2-fornecimentos(:8103)</text>
+  <text x="652" y="457" class="mono">app2-demanda(:8104)   app2-mercado(:8105)   app2-negociacao(:8106)</text>
+  <text x="652" y="472" class="mono">app2-pedidos(:8107)   app2-logistica(:8108) app2-transportadoras(:8109)</text>
+  <text x="652" y="487" class="box-text">Recebe tráfego balanceado pelo Gateway Nginx (least_conn / round-robin)</text>
+  <text x="652" y="502" class="box-text">Absorve 100% do tráfego se app1 cair ou durante scripts/rolling_update.sh</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1200" y="404" width="200" height="124" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1212" y="425" class="box-title">Escala Horizontal (app3)</text>
+  <rect x="1328.4" y="410" width="63.6" height="18" rx="9" fill="#15803d"/>
+  <text x="1360.2" y="422.5" text-anchor="middle" class="badge">Opcional</text>
+  <text x="1212" y="442" class="mono">docker-compose.app3.yml</text>
+  <text x="1212" y="457" class="box-text">Adiciona +9 containers</text>
+  <text x="1212" y="472" class="box-text">  (app3-*:8101..8109)</text>
+  <text x="1212" y="487" class="box-text">Comprova escalabilidade</text>
+  <text x="1212" y="502" class="box-text">horizontal (RNF-14)</text>
+</g>
+<path d="M 260 342 L 260 362 L 350 362 L 350 402" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<path d="M 260 342 L 260 362 L 910 362 L 910 402" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <rect x="60" y="574" width="835" height="162" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+  <rect x="72" y="563" width="405" height="22" rx="6" fill="#d97706"/>
+  <text x="82" y="578" class="zone-title" style="fill:#ffffff;">Camada de Dados &amp; Mensageria (6 containers stateful)</text>
+
+<g filter="url(#shadow)">
+  <rect x="78" y="602" width="260" height="120" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <path d="M 88 602 H 328 Q 338 602 338 612 V 632 H 78 V 612 Q 78 602 88 602 Z" fill="#6d28d9"/>
+  <text x="90" y="622" class="box-title" style="fill:#ffffff;">PostgreSQL 17.6 (2 nós)</text>
+  <text x="90" y="650" class="mono">pg-primary (:5432) -&gt; pg-replica (:5433)</text>
+  <text x="90" y="665" class="box-text">Streaming replication (pg_basebackup)</text>
+  <text x="90" y="680" class="box-text">Bootstrap: banco portal_b2b + perfis</text>
+  <text x="90" y="695" class="box-text">9 roles svc_* + replicator + pg_hba.conf</text>
+  <text x="90" y="710" class="box-text">Volumes persistentes pg_*_data_v17</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="354" y="602" width="345" height="120" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+  <path d="M 364 602 H 689 Q 699 602 699 612 V 632 H 354 V 612 Q 354 602 364 602 Z" fill="#b45309"/>
+  <text x="366" y="622" class="box-title" style="fill:#ffffff;">Cluster Redpanda v24.1.8 (3 brokers)</text>
+  <text x="366" y="650" class="mono">rp-0 (:9092/:19092) | rp-1 | rp-2</text>
+  <text x="366" y="665" class="box-text">TLS + SASL/SCRAM-SHA-256 (./certs/redpanda)</text>
+  <text x="366" y="680" class="box-text">scripts/init_topics.sh: 31 tópicos + 9 DLTs</text>
+  <text x="366" y="695" class="box-text">RF=3, min.insync.replicas=2, 256 KB max</text>
+  <text x="366" y="710" class="box-text">Schema Registry embutido :18081 (BACKWARD)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="715" y="602" width="162" height="120" rx="10" fill="#ffffff" stroke="#e11d48" stroke-width="1.5"/>
+  <path d="M 725 602 H 867 Q 877 602 877 612 V 632 H 715 V 612 Q 715 602 725 602 Z" fill="#be123c"/>
+  <text x="727" y="622" class="box-title" style="fill:#ffffff;">Redis 7.4.6</text>
+  <text x="727" y="650" class="mono">redis (:6379)</text>
+  <text x="727" y="665" class="box-text">AOF habilitado</text>
+  <text x="727" y="680" class="box-text">maxmemory 256mb</text>
+  <text x="727" y="695" class="box-text">volatile-lru</text>
+  <text x="727" y="710" class="box-text">Denylist JWT</text>
+</g>
+
+  <rect x="915" y="574" width="505" height="162" rx="12" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+  <rect x="927" y="563" width="420" height="22" rx="6" fill="#475569"/>
+  <text x="937" y="578" class="zone-title" style="fill:#ffffff;">Ferramentas Administrativas (3 containers — 127.0.0.1)</text>
+
+<g filter="url(#shadow)">
+  <rect x="933" y="602" width="150" height="120" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="945" y="623" class="box-title">PgAdmin 4</text>
+  <text x="945" y="640" class="mono">127.0.0.1:5050</text>
+  <text x="945" y="655" class="box-text">Login via .env</text>
+  <text x="945" y="670" class="box-text">pg-primary e</text>
+  <text x="945" y="685" class="box-text">pg-replica já</text>
+  <text x="945" y="700" class="box-text">pré-cadastrados</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1095" y="602" width="150" height="120" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1107" y="623" class="box-title">Kafka UI</text>
+  <text x="1107" y="640" class="mono">127.0.0.1:8090</text>
+  <text x="1107" y="655" class="box-text">Auth obrigatória</text>
+  <text x="1107" y="670" class="box-text">TLS truststore</text>
+  <text x="1107" y="685" class="box-text">Inspeção dos 40</text>
+  <text x="1107" y="700" class="box-text">tópicos e msgs</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1257" y="602" width="145" height="120" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1269" y="623" class="box-title">Uptime Kuma</text>
+  <text x="1269" y="640" class="mono">127.0.0.1:3001</text>
+  <text x="1269" y="655" class="box-text">Monitoramento</text>
+  <text x="1269" y="670" class="box-text">sintético de</text>
+  <text x="1269" y="685" class="box-text">disponibilidade</text>
+  <text x="1269" y="700" class="box-text">e SLA local</text>
+</g>
+
+  <rect x="60" y="764" width="1360" height="134" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <rect x="72" y="753" width="560" height="22" rx="6" fill="#7c3aed"/>
+  <text x="82" y="768" class="zone-title" style="fill:#ffffff;">Stack Completa de Observabilidade Local (10 containers — RNF-29 a RNF-35)</text>
+
+<g filter="url(#shadow)">
+  <rect x="78" y="792" width="295" height="92" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="90" y="813" class="box-title">Métricas &amp; Alertas</text>
+  <text x="90" y="830" class="box-text">Prometheus (:9090) — scrape 15s</text>
+  <text x="90" y="845" class="box-text">Alertmanager (:9093) — alerts.yml</text>
+  <text x="90" y="860" class="box-text">Grafana (:3000) — dashboard provisionado</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="395" y="792" width="295" height="92" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="407" y="813" class="box-title">Logs Centralizados</text>
+  <text x="407" y="830" class="box-text">Loki (:3100) — armazenamento de logs</text>
+  <text x="407" y="845" class="box-text">Promtail — coleta stdout JSON Docker</text>
+  <text x="407" y="860" class="box-text">Correlação via correlationId (RF-15)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="712" y="792" width="265" height="92" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="724" y="813" class="box-title">Tracing Distribuído</text>
+  <text x="724" y="830" class="box-text">Jaeger All-in-One (:16686 UI)</text>
+  <text x="724" y="845" class="box-text">Receptor OTLP HTTP (:4318)</text>
+  <text x="724" y="860" class="box-text">Rastreamento ponta a ponta (RNF-32)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="999" y="792" width="403" height="92" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="1011" y="813" class="box-title">Exporters de Infraestrutura (4 containers)</text>
+  <text x="1011" y="830" class="box-text">cAdvisor (containers)  •  node-exporter (host Linux)</text>
+  <text x="1011" y="845" class="box-text">postgres-exporter (conexões/PG)  •  kafka-exporter (ConsumerLag)</text>
+  <text x="1011" y="860" class="box-text">Alimenta alertas de queda de instância, DB &gt; 80 e lag &gt; 1000</text>
+</g>
+<line x1="210" y1="544" x2="210" y2="600" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+<line x1="525" y1="544" x2="525" y2="600" stroke="#d97706" stroke-width="2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+<line x1="796" y1="544" x2="796" y2="600" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)"/>
+<text x="36" y="942" class="footer">Reprodução em 1 comando: ./scripts/deploy.sh (ou make deploy)  |  Validação automatizada: ./scripts/infra-check.sh (ou make infra-check)</text>
+</svg></div>
+      <figcaption>Figura 2 — Arquitetura do Ambiente Local Simulado (PoC Docker Compose — 40 Containers) (<code>desenhos-arquitetura/02-arquitetura-local-simulada-poc.svg</code>)</figcaption>
+    </figure>
+    
+
+    <figure class="diagram-figure">
+      <div class="svg-box"><svg xmlns="http://www.w3.org/2000/svg" width="1480" height="920" viewBox="0 0 1480 920">
+
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 500; fill: #475569; }
+      .zone-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; }
+      .box-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .box-sub { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; fill: #334155; }
+      .box-text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #334155; }
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace; font-size: 10px; fill: #1e293b; }
+      .badge { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .edge-label { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 600; fill: #1e293b; }
+      .footer { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #64748b; }
+    </style>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+    </marker>
+  </defs>
+
+<rect width="1480" height="920" fill="#f8fafc"/>
+<text x="36" y="42" class="title">03. Topologia Orientada a Eventos (Redpanda 2+1) e Pipeline de Observabilidade</text>
+<text x="36" y="64" class="subtitle">31 tópicos oficiais + 9 DLTs (40 tópicos) | RF=3, min.insync.replicas=2, TLS + SASL/SCRAM-SHA-256 | Logs JSON + Métricas Prometheus/EMF + Traces OTel/X-Ray</text>
+
+  <rect x="36" y="94" width="1408" height="395" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+  <rect x="48" y="83" width="797" height="22" rx="6" fill="#d97706"/>
+  <text x="58" y="98" class="zone-title" style="fill:#ffffff;">Parte A — Barramento de Mensageria Redpanda v24.1.8 (Topologia 2+1, Quórum Raft e Contratos CONTRACTS.md)</text>
+
+<g filter="url(#shadow)">
+  <rect x="58" y="126" width="360" height="342" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+  <path d="M 68 126 H 408 Q 418 126 418 136 V 156 H 58 V 136 Q 58 126 68 126 Z" fill="#047857"/>
+  <text x="70" y="146" class="box-title" style="fill:#ffffff;">Produtores &amp; Consumidores (9 Microsserviços)</text>
+  <text x="70" y="174" class="box-sub">1. Autenticação / Identity (Equipe A):</text>
+  <text x="70" y="189" class="box-text">  • usuarios-service (:8101) -&gt; 7 tópicos (2 compactados)</text>
+  <text x="70" y="204" class="box-sub">2. Fornecimento e Produtos:</text>
+  <text x="70" y="219" class="box-text">  • produtos (:8102) e fornecimentos (:8103) -&gt; 7 tópicos</text>
+  <text x="70" y="234" class="box-sub">3. Compra e Demanda:</text>
+  <text x="70" y="249" class="box-text">  • demanda-service (:8104) -&gt; 3 tópicos</text>
+  <text x="70" y="264" class="box-sub">4. Mercado, Negociação e Pedidos:</text>
+  <text x="70" y="279" class="box-text">  • mercado (:8105), negociacao (:8106), pedidos (:8107) -&gt; 7 tópicos</text>
+  <text x="70" y="294" class="box-sub">5. Logística e Transporte:</text>
+  <text x="70" y="309" class="box-text">  • logistica (:8108), transportadoras (:8109) -&gt; 7 tópicos</text>
+  <text x="70" y="324" class="box-sub">Regras de Contrato (CT-E01 a CT-E09):</text>
+  <text x="70" y="339" class="box-text">  • Envelope JSON 8 campos + aggregateId como partition key</text>
+  <text x="70" y="354" class="box-text">  • acks=all, enable.idempotence=true, retry (1s, 2s, 4s) -&gt; DLT</text>
+</g>
+
+  <rect x="460" y="126" width="510" height="342" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+  <rect x="472" y="115" width="390" height="22" rx="6" fill="#b45309"/>
+  <text x="482" y="130" class="zone-title" style="fill:#ffffff;">Cluster Redpanda 2+1 (Quórum Raft Majoritário 2/3)</text>
+
+<g filter="url(#shadow)">
+  <rect x="482" y="156" width="222" height="114" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="494" y="177" class="box-title">Broker rp-0 (EC2 app1 / AZ-A)</text>
+  <rect x="640.0" y="162" width="56.0" height="18" rx="9" fill="#b45309"/>
+  <text x="668.0" y="174.5" text-anchor="middle" class="badge">AZ-A</text>
+  <text x="494" y="194" class="mono">Kafka TLS/SASL :19092</text>
+  <text x="494" y="209" class="mono">Raft RPC :33145</text>
+  <text x="494" y="224" class="box-text">Co-hospedado (mem_limit 1 GB)</text>
+  <text x="494" y="239" class="box-text">EBS gp3 persistente</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="726" y="156" width="222" height="114" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="738" y="177" class="box-title">Broker rp-1 (EC2 app2 / AZ-B)</text>
+  <rect x="884.0" y="162" width="56.0" height="18" rx="9" fill="#b45309"/>
+  <text x="912.0" y="174.5" text-anchor="middle" class="badge">AZ-B</text>
+  <text x="738" y="194" class="mono">Kafka TLS/SASL :19092</text>
+  <text x="738" y="209" class="mono">Raft RPC :33145</text>
+  <text x="738" y="224" class="box-text">Co-hospedado (mem_limit 1 GB)</text>
+  <text x="738" y="239" class="box-text">EBS gp3 persistente</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="520" y="314" width="390" height="134" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
+  <path d="M 530 314 H 900 Q 910 314 910 324 V 344 H 520 V 324 Q 520 314 530 314 Z" fill="#b45309"/>
+  <text x="532" y="334" class="box-title" style="fill:#ffffff;">Broker rp-2 (EC2 compute_msg dedicada — AZ-A)</text>
+  <rect x="838.4" y="320" width="63.6" height="18" rx="9" fill="#78350f"/>
+  <text x="870.2" y="332.5" text-anchor="middle" class="badge">Dedicado</text>
+  <text x="532" y="362" class="mono">Kafka TLS/SASL :19092  |  Raft RPC :33145</text>
+  <text x="532" y="377" class="mono">Schema Registry Embutido :18081 (Política: BACKWARD)</text>
+  <text x="532" y="392" class="mono">Redis 7.4.6 :6379 (Denylist JWT compartilhada)</text>
+  <text x="532" y="407" class="box-text">Garante quórum 2/3 se app1 ou app2 cair (CA-04, RNF-04)</text>
+  <text x="532" y="422" class="box-text">systemd timer (60s) -&gt; publica ConsumerLag no CloudWatch</text>
+</g>
+<line x1="704" y1="212" x2="724" y2="212" stroke="#b45309" stroke-width="2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+<line x1="590" y1="270" x2="620" y2="312" stroke="#b45309" stroke-width="2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+<line x1="835" y1="270" x2="805" y2="312" stroke="#b45309" stroke-width="2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+
+  <rect x="618.5" y="281" width="191.0" height="18" rx="9" fill="#ffffff" stroke="#f59e0b" stroke-width="1"/>
+  <text x="714" y="293.5" text-anchor="middle" class="edge-label" style="fill:#92400e;">Raft RPC :33145 (ISR=3, min=2)</text>
+
+<g filter="url(#shadow)">
+  <rect x="1012" y="126" width="410" height="342" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <path d="M 1022 126 H 1412 Q 1422 126 1422 136 V 156 H 1012 V 136 Q 1012 126 1022 126 Z" fill="#92400e"/>
+  <text x="1024" y="146" class="box-title" style="fill:#ffffff;">Governança dos 40 Tópicos (init_topics.sh)</text>
+  <rect x="1338.0" y="132" width="76.0" height="18" rx="9" fill="#78350f"/>
+  <text x="1376.0" y="144.5" text-anchor="middle" class="badge">40 tópicos</text>
+  <text x="1024" y="174" class="box-sub">31 Tópicos Oficiais (3 partições, RF=3, max 256 KB):</text>
+  <text x="1024" y="189" class="box-text">  • 15 de Negócio Core (CT-E09): empresa_cadastrada,</text>
+  <text x="1024" y="204" class="box-text">    produto_cadastrado, fornecimento_criado, estoque_atualizado,</text>
+  <text x="1024" y="219" class="box-text">    demanda_*, modo_negociacao_definido, leilao_iniciado,</text>
+  <text x="1024" y="234" class="box-text">    lance_realizado, negociacao_fechada, pedido_*, frete_*</text>
+  <text x="1024" y="249" class="box-text">  • 6 de Governança Identity (issues #2, #10, #15, #20):</text>
+  <text x="1024" y="264" class="box-text">    tenant_bloqueado, usuario_*, sessao_comprometida,</text>
+  <text x="1024" y="279" class="box-text">    empresa_atualizada &amp; usuario_atualizado (compact)</text>
+  <text x="1024" y="294" class="box-text">  • 10 de Extensões de Domínio (issues #3, #5, #8, #9)</text>
+  <text x="1024" y="309" class="box-sub">9 Dead Letter Topics (&lt;servico&gt;.dlt — 1 partição, RF=3):</text>
+  <text x="1024" y="324" class="box-text">  • Retenção estendida de 14 dias (1209600000 ms)</text>
+  <text x="1024" y="339" class="box-sub">Segurança &amp; Compatibilidade:</text>
+  <text x="1024" y="354" class="box-text">  • SASL_SSL / SCRAM-SHA-256 obrigatório + BACKWARD</text>
+</g>
+<line x1="418" y1="265" x2="458" y2="265" stroke="#d97706" stroke-width="2.2" marker-start="url(#arrow-orange)" marker-end="url(#arrow-orange)"/>
+<line x1="970" y1="265" x2="1010" y2="265" stroke="#d97706" stroke-width="2.2" marker-end="url(#arrow-orange)"/>
+
+  <rect x="36" y="522" width="1408" height="355" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <rect x="48" y="511" width="767" height="22" rx="6" fill="#7c3aed"/>
+  <text x="58" y="526" class="zone-title" style="fill:#ffffff;">Parte B — Arquitetura de Observabilidade Unificada (3 Pilares: Logs, Métricas e Traces — AWS &amp; Local)</text>
+
+<g filter="url(#shadow)">
+  <rect x="58" y="558" width="310" height="294" rx="10" fill="#ffffff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <path d="M 68 558 H 358 Q 368 558 368 568 V 588 H 58 V 568 Q 58 558 68 558 Z" fill="#5b21b6"/>
+  <text x="70" y="578" class="box-title" style="fill:#ffffff;">Fontes de Telemetria (app1, app2, msg, RDS)</text>
+  <text x="70" y="606" class="box-sub">1. Logs Estruturados JSON (stdout/stderr):</text>
+  <text x="70" y="621" class="box-text">  • Gateway Nginx + 9 Microsserviços</text>
+  <text x="70" y="636" class="box-text">  • Campos: timestamp, level, service,</text>
+  <text x="70" y="651" class="box-text">    correlationId, message</text>
+  <text x="70" y="666" class="box-sub">2. Métricas Prometheus (/metrics):</text>
+  <text x="70" y="681" class="box-text">  • http_requests_total / duration_seconds</text>
+  <text x="70" y="696" class="box-text">  • Redpanda ConsumerLag + RDS + Host</text>
+  <text x="70" y="711" class="box-sub">3. Traces Distribuídos (OpenTelemetry):</text>
+  <text x="70" y="726" class="box-text">  • OTLP/HTTP (:4318) + W3C traceparent</text>
+  <text x="70" y="741" class="box-text">    propagado em HTTP e headers Kafka</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="426" y="558" width="340" height="136" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <path d="M 436 558 H 756 Q 766 558 766 568 V 588 H 426 V 568 Q 426 558 436 558 Z" fill="#1d4ed8"/>
+  <text x="438" y="578" class="box-title" style="fill:#ffffff;">Coletores na AWS (Produção / Integração)</text>
+  <rect x="702.0" y="564" width="56.0" height="18" rx="9" fill="#1e3a8a"/>
+  <text x="730.0" y="576.5" text-anchor="middle" class="badge">AWS</text>
+  <text x="438" y="606" class="box-text">Docker awslogs driver -&gt; CloudWatch Logs</text>
+  <text x="438" y="621" class="box-text">ADOT Collector (v0.40.1, IMDSv2 hop_limit=2):</text>
+  <text x="438" y="636" class="box-text">  • Scrape /metrics -&gt; CloudWatch EMF</text>
+  <text x="438" y="651" class="box-text">  • OTLP :4318 -&gt; AWS X-Ray</text>
+  <text x="438" y="666" class="box-text">CloudWatch Agent (CPU, RAM, disco, rede ens5)</text>
+  <text x="438" y="681" class="box-text">Timer aws-publish-kafka-lag.sh (60s)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="426" y="716" width="340" height="136" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <path d="M 436 716 H 756 Q 766 716 766 726 V 746 H 426 V 726 Q 426 716 436 716 Z" fill="#047857"/>
+  <text x="438" y="736" class="box-title" style="fill:#ffffff;">Coletores no Ambiente Local (PoC)</text>
+  <rect x="702.0" y="722" width="56.0" height="18" rx="9" fill="#065f46"/>
+  <text x="730.0" y="734.5" text-anchor="middle" class="badge">Local</text>
+  <text x="438" y="764" class="box-text">Promtail -&gt; coleta logs Docker -&gt; Loki (:3100)</text>
+  <text x="438" y="779" class="box-text">Prometheus (:9090) -&gt; scrape 15s de:</text>
+  <text x="438" y="794" class="box-text">  • 9 APIs (/metrics) + 4 Exporters</text>
+  <text x="438" y="809" class="box-text">    (cAdvisor, node, postgres, kafka)</text>
+  <text x="438" y="824" class="box-text">Jaeger All-in-One (:4318 OTLP / :16686 UI)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="824" y="558" width="315" height="136" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <path d="M 834 558 H 1129 Q 1139 558 1139 568 V 588 H 824 V 568 Q 824 558 834 558 Z" fill="#6d28d9"/>
+  <text x="836" y="578" class="box-title" style="fill:#ffffff;">Armazenamento &amp; Painéis AWS</text>
+  <text x="836" y="606" class="box-text">4 CloudWatch Log Groups KMS (30 dias):</text>
+  <text x="836" y="621" class="box-text">  /apps, /redpanda, /rds, /rds-rotator</text>
+  <text x="836" y="636" class="box-text">Dashboard CloudWatch (12 widgets):</text>
+  <text x="836" y="651" class="box-text">  ALB, EC2, RDS, EMF e ConsumerLag</text>
+  <text x="836" y="666" class="box-text">AWS X-Ray Service Map &amp; Traces</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="824" y="716" width="315" height="136" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <path d="M 834 716 H 1129 Q 1139 716 1139 726 V 746 H 824 V 726 Q 824 716 834 716 Z" fill="#6d28d9"/>
+  <text x="836" y="736" class="box-title" style="fill:#ffffff;">Armazenamento &amp; Painéis Locais</text>
+  <text x="836" y="764" class="box-text">Grafana (127.0.0.1:3000) com dashboard</text>
+  <text x="836" y="779" class="box-text">  portal-b2b-overview.json provisionado</text>
+  <text x="836" y="794" class="box-text">Loki (logs), Prometheus (séries),</text>
+  <text x="836" y="809" class="box-text">Jaeger (traces) e Uptime Kuma (SLA)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1188" y="558" width="234" height="294" rx="10" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+  <path d="M 1198 558 H 1412 Q 1422 558 1422 568 V 588 H 1188 V 568 Q 1188 558 1198 558 Z" fill="#be123c"/>
+  <text x="1200" y="578" class="box-title" style="fill:#ffffff;">Alertas Críticos &amp; SLA</text>
+  <rect x="1358.0" y="564" width="56.0" height="18" rx="9" fill="#9f1239"/>
+  <text x="1386.0" y="576.5" text-anchor="middle" class="badge">RNF-35</text>
+  <text x="1200" y="606" class="box-sub">Amazon SNS / Alertmanager:</text>
+  <text x="1200" y="621" class="box-text">  1. UnHealthyHostCount &gt;= 1</text>
+  <text x="1200" y="636" class="box-text">     (falha de nó em &lt;= 15s)</text>
+  <text x="1200" y="651" class="box-text">  2. DatabaseConnections &gt; 80</text>
+  <text x="1200" y="666" class="box-text">     (limite pool: 9x2x5 = 90)</text>
+  <text x="1200" y="681" class="box-text">  3. ConsumerLag &gt; 1000</text>
+  <text x="1200" y="696" class="box-text">     (defasagem Redpanda &gt; 2m)</text>
+  <text x="1200" y="711" class="box-text">  4. AWS Budgets &gt;= 80%</text>
+  <text x="1200" y="726" class="box-text">     (US$ 400 / teto US$ 500)</text>
+  <text x="1200" y="741" class="box-sub">Conformidade:</text>
+  <text x="1200" y="756" class="box-text">  • RNF-29 a RNF-36</text>
+  <text x="1200" y="771" class="box-text">  • CA-09 (correlação &gt;= 3 svcs)</text>
+</g>
+<line x1="368" y1="626" x2="424" y2="626" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<line x1="368" y1="784" x2="424" y2="784" stroke="#059669" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+<line x1="766" y1="626" x2="822" y2="626" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+<line x1="766" y1="784" x2="822" y2="784" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+<line x1="1139" y1="626" x2="1186" y2="626" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)"/>
+<line x1="1139" y1="784" x2="1186" y2="784" stroke="#e11d48" stroke-width="2" marker-end="url(#arrow-rose)"/>
+<text x="36" y="900" class="footer">Contratos oficiais: CONTRACTS.md | Configurações: observabilidade/ (adot-config.yaml, cloudwatch-agent-config.json, prometheus.yml, alerts.yml, grafana/)</text>
+</svg></div>
+      <figcaption>Figura 3 — Topologia de Mensageria Redpanda 2+1 (40 Tópicos) e Pipeline de Observabilidade (<code>desenhos-arquitetura/03-fluxo-eventos-e-observabilidade.svg</code>)</figcaption>
+    </figure>
+    
+
+    <figure class="diagram-figure">
+      <div class="svg-box"><svg xmlns="http://www.w3.org/2000/svg" width="1480" height="900" viewBox="0 0 1480 900">
+
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 500; fill: #475569; }
+      .zone-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; }
+      .box-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .box-sub { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 600; fill: #334155; }
+      .box-text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #334155; }
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace; font-size: 10px; fill: #1e293b; }
+      .badge { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .edge-label { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 600; fill: #1e293b; }
+      .footer { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 10.5px; fill: #64748b; }
+    </style>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48"/>
+    </marker>
+  </defs>
+
+<rect width="1480" height="900" fill="#f8fafc"/>
+<text x="36" y="42" class="title">04. Arquitetura de Segurança em Profundidade (Zero Trust) e Esteira CI/CD</text>
+<text x="36" y="64" class="subtitle">Defesa em camadas sem SSH :22 | Segregação de segredos e roles | Pipeline GitHub Actions com Gitleaks + Trivy (0 CRITICAL) + Rolling Update SSM</text>
+
+  <rect x="36" y="94" width="1408" height="345" rx="12" fill="#fff1f2" stroke="#be123c" stroke-width="1.6"/>
+  <rect x="48" y="83" width="804" height="22" rx="6" fill="#be123c"/>
+  <text x="58" y="98" class="zone-title" style="fill:#ffffff;">Parte A — Matriz Zero Trust de Security Groups, Identidade (IAM), Criptografia e Segregação de Credenciais</text>
+
+<g filter="url(#shadow)">
+  <rect x="58" y="128" width="320" height="290" rx="10" fill="#ffffff" stroke="#e11d48" stroke-width="1.5"/>
+  <path d="M 68 128 H 368 Q 378 128 378 138 V 158 H 58 V 138 Q 58 128 68 128 Z" fill="#be123c"/>
+  <text x="70" y="148" class="box-title" style="fill:#ffffff;">Camada 1 — Borda &amp; Perímetro</text>
+  <rect x="275.4" y="134" width="94.6" height="18" rx="9" fill="#881337"/>
+  <text x="322.7" y="146.5" text-anchor="middle" class="badge">INF-03/RNF-22</text>
+  <text x="70" y="176" class="box-sub">alb_sg (Único exposto à Internet):</text>
+  <text x="70" y="191" class="box-text">  • IN: TCP 80 e 443 de 0.0.0.0/0</text>
+  <text x="70" y="206" class="box-text">  • HTTP :80 -&gt; 301 HTTPS :443</text>
+  <text x="70" y="221" class="box-text">  • AWS WAFv2 (Common + KnownBadInputs)</text>
+  <text x="70" y="236" class="box-text">  • enforce_host_header = true (403 cru)</text>
+  <text x="70" y="251" class="box-sub">Gateway Nginx (Camada L7):</text>
+  <text x="70" y="266" class="box-text">  • Rate limit 100 req/s burst 50 -&gt; 429</text>
+  <text x="70" y="281" class="box-text">  • Payload max 1 MB -&gt; 413</text>
+  <text x="70" y="296" class="box-text">  • Headers: HSTS, nosniff, SAMEORIGIN,</text>
+  <text x="70" y="311" class="box-text">    Referrer-Policy, Permissions-Policy</text>
+  <text x="70" y="326" class="box-text">  • CORS sem curinga (lista fechada)</text>
+  <text x="70" y="341" class="box-text">  • /health/ready sanitizado na borda</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="406" y="128" width="320" height="290" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+  <path d="M 416 128 H 716 Q 726 128 726 138 V 158 H 406 V 138 Q 406 128 416 128 Z" fill="#b45309"/>
+  <text x="418" y="148" class="box-title" style="fill:#ffffff;">Camada 2 — Rede Privada &amp; SGs</text>
+  <rect x="623.4" y="134" width="94.6" height="18" rx="9" fill="#78350f"/>
+  <text x="670.7" y="146.5" text-anchor="middle" class="badge">INF-02/INF-07</text>
+  <text x="418" y="176" class="box-sub">app_sg (EC2 app1 / app2 — sem IP públ.):</text>
+  <text x="418" y="191" class="box-text">  • IN :8080 SOMENTE de alb_sg</text>
+  <text x="418" y="206" class="box-text">  • IN :19092, :18081, :33145 (self + msg_sg)</text>
+  <text x="418" y="221" class="box-sub">msg_sg (EC2 mensageria rp-2 + Redis):</text>
+  <text x="418" y="236" class="box-text">  • IN :19092, :18081, :33145, :6379</text>
+  <text x="418" y="251" class="box-text">    SOMENTE de app_sg</text>
+  <text x="418" y="266" class="box-sub">rds_sg (RDS PostgreSQL 17 Multi-AZ):</text>
+  <text x="418" y="281" class="box-text">  • IN :5432 SOMENTE de app_sg</text>
+  <text x="418" y="296" class="box-sub">Regra Absoluta (INF-02 / INF-07):</text>
+  <text x="418" y="311" class="box-text">  • PORTA 22 (SSH) BLOQUEADA EM TODOS</text>
+  <text x="418" y="326" class="box-text">  • Sem key_name nas EC2; acesso só SSM</text>
+  <text x="418" y="341" class="box-text">  • Admin UIs restritas a 127.0.0.1</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="754" y="128" width="320" height="290" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <path d="M 764 128 H 1064 Q 1074 128 1074 138 V 158 H 754 V 138 Q 754 128 764 128 Z" fill="#6d28d9"/>
+  <text x="766" y="148" class="box-title" style="fill:#ffffff;">Camada 3 — IAM &amp; Segredos</text>
+  <rect x="971.4" y="134" width="94.6" height="18" rx="9" fill="#4c1d95"/>
+  <text x="1018.7" y="146.5" text-anchor="middle" class="badge">INF-08/RNF-19</text>
+  <text x="766" y="176" class="box-sub">IAM Privilégio Mínimo (sem *:*):</text>
+  <text x="766" y="191" class="box-text">  • EC2 Instance Profile (Secrets, ECR</text>
+  <text x="766" y="206" class="box-text">    pull, CloudWatch, X-Ray, SSM Core)</text>
+  <text x="766" y="221" class="box-text">  • IMDSv2 obrigatório (hop_limit = 2)</text>
+  <text x="766" y="236" class="box-text">  • ci-deployer (ECR push + SSM/EC2/RDS)</text>
+  <text x="766" y="251" class="box-text">  • Grupo IAM DBA (túnel SSM ao RDS)</text>
+  <text x="766" y="266" class="box-sub">AWS Secrets Manager + Segregação:</text>
+  <text x="766" y="281" class="box-text">  • 5 segredos (database, auth-jwt,</text>
+  <text x="766" y="296" class="box-text">    redpanda, redis, usuarios-email)</text>
+  <text x="766" y="311" class="box-text">  • Rotação automática RDS &lt;= 90 dias</text>
+  <text x="766" y="326" class="box-text">  • Arquivos chmod 600 nas EC2:</text>
+  <text x="766" y="341" class="box-text">    .env | .env.usuarios | .env.admin</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1102" y="128" width="320" height="290" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <path d="M 1112 128 H 1412 Q 1422 128 1422 138 V 158 H 1102 V 138 Q 1102 128 1112 128 Z" fill="#047857"/>
+  <text x="1114" y="148" class="box-title" style="fill:#ffffff;">Camada 4 — Dados &amp; Criptografia</text>
+  <rect x="1319.4" y="134" width="94.6" height="18" rx="9" fill="#065f46"/>
+  <text x="1366.7" y="146.5" text-anchor="middle" class="badge">RNF-20/RFI-09</text>
+  <text x="1114" y="176" class="box-sub">Criptografia em Repouso (AWS KMS):</text>
+  <text x="1114" y="191" class="box-text">  • Volumes EBS gp3 (app1, app2, msg)</text>
+  <text x="1114" y="206" class="box-text">  • Storage RDS PostgreSQL 17 Multi-AZ</text>
+  <text x="1114" y="221" class="box-text">  • 4 CloudWatch Log Groups (30 dias)</text>
+  <text x="1114" y="236" class="box-text">  • Bucket S3 Terraform State + Lock</text>
+  <text x="1114" y="251" class="box-sub">Criptografia em Trânsito:</text>
+  <text x="1114" y="266" class="box-text">  • Cliente-&gt;ALB: TLS 1.2/1.3 (ACM)</text>
+  <text x="1114" y="281" class="box-text">  • Apps-&gt;RDS: rds.force_ssl=1 (require)</text>
+  <text x="1114" y="296" class="box-text">  • Apps&lt;-&gt;Redpanda: TLS + SCRAM-SHA-256</text>
+  <text x="1114" y="311" class="box-sub">Isolamento de Roles PostgreSQL 17:</text>
+  <text x="1114" y="326" class="box-text">  • 9 roles svc_* (somente DML, sem DDL)</text>
+  <text x="1114" y="341" class="box-text">  • portal_ddl apenas no pipeline BDSD</text>
+</g>
+<line x1="378" y1="273" x2="404" y2="273" stroke="#be123c" stroke-width="2" marker-end="url(#arrow-rose)"/>
+<line x1="726" y1="273" x2="752" y2="273" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-orange)"/>
+<line x1="1074" y1="273" x2="1100" y2="273" stroke="#6d28d9" stroke-width="2" marker-end="url(#arrow-purple)"/>
+
+  <rect x="36" y="472" width="1408" height="385" rx="12" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+  <rect x="48" y="461" width="841" height="22" rx="6" fill="#1d4ed8"/>
+  <text x="58" y="476" class="zone-title" style="fill:#ffffff;">Parte B — Esteira CI/CD Automatizada (GitHub Actions + ECR + SSM) e Rolling Update Zero-Downtime (app1 -&gt; app2)</text>
+
+<g filter="url(#shadow)">
+  <rect x="58" y="508" width="238" height="138" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5"/>
+  <path d="M 68 508 H 286 Q 296 508 296 518 V 538 H 58 V 518 Q 58 508 68 508 Z" fill="#1e3a8a"/>
+  <text x="70" y="528" class="box-title" style="fill:#ffffff;">1. Repositórios GitHub</text>
+  <text x="70" y="556" class="box-text">• kit-infra (Gateway/ADOT)</text>
+  <text x="70" y="571" class="box-text">• 5 repos de Microsserviços</text>
+  <text x="70" y="586" class="box-text">• portal-b2b-UI-UX (Front)</text>
+  <text x="70" y="601" class="box-text">• zzMaverick/BDSD (SQL)</text>
+  <text x="70" y="616" class="box-text">Trigger: push main / dispatch</text>
+  <text x="70" y="631" class="box-text">Concurrency lock anti-corrida</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="330" y="508" width="250" height="138" rx="10" fill="#ffffff" stroke="#e11d48" stroke-width="1.5"/>
+  <path d="M 340 508 H 570 Q 580 508 580 518 V 538 H 330 V 518 Q 330 508 340 508 Z" fill="#be123c"/>
+  <text x="342" y="528" class="box-title" style="fill:#ffffff;">2. Portões de Segurança CI</text>
+  <rect x="516.0" y="514" width="56.0" height="18" rx="9" fill="#881337"/>
+  <text x="544.0" y="526.5" text-anchor="middle" class="badge">Gate</text>
+  <text x="342" y="556" class="box-text">• Gitleaks v8.21.2 (CA-07):</text>
+  <text x="342" y="571" class="box-text">  zero credenciais no código</text>
+  <text x="342" y="586" class="box-text">• infra-check.sh (estático):</text>
+  <text x="342" y="601" class="box-text">  Terraform, Compose, tópicos</text>
+  <text x="342" y="616" class="box-text">• Trivy Scan (RNF-26):</text>
+  <text x="342" y="631" class="box-text">  0 vulnerabilidades CRITICAL</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="614" y="508" width="240" height="138" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <path d="M 624 508 H 844 Q 854 508 854 518 V 538 H 614 V 518 Q 614 508 624 508 Z" fill="#1d4ed8"/>
+  <text x="626" y="528" class="box-title" style="fill:#ffffff;">3. Build &amp; Amazon ECR</text>
+  <text x="626" y="556" class="box-text">• Imagens multi-stage non-root</text>
+  <text x="626" y="571" class="box-text">• Tag imutável (SHA / semver)</text>
+  <text x="626" y="586" class="box-text">  proibido :latest (RNF-28)</text>
+  <text x="626" y="601" class="box-text">• Push p/ 18 repos ECR</text>
+  <text x="626" y="616" class="box-text">• scan_on_push = true</text>
+  <text x="626" y="631" class="box-text">• Autenticação: ci-deployer</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="888" y="508" width="248" height="138" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <path d="M 898 508 H 1126 Q 1136 508 1136 518 V 538 H 888 V 518 Q 888 508 898 508 Z" fill="#047857"/>
+  <text x="900" y="528" class="box-title" style="fill:#ffffff;">4. Rolling Update — app1</text>
+  <rect x="1070.6" y="514" width="57.4" height="18" rx="9" fill="#065f46"/>
+  <text x="1099.3" y="526.5" text-anchor="middle" class="badge">Etapa 1</text>
+  <text x="900" y="556" class="box-text">• AWS SSM SendCommand (sem SSH)</text>
+  <text x="900" y="571" class="box-text">• Atualiza container + .env.tags</text>
+  <text x="900" y="586" class="box-text">• app2 absorve 100% tráfego</text>
+  <text x="900" y="601" class="box-text">• Aguarda /health/live e</text>
+  <text x="900" y="616" class="box-text">  /health/ready == HTTP 200</text>
+  <text x="900" y="631" class="box-text">• Falha aborta antes de app2</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="1170" y="508" width="252" height="138" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+  <path d="M 1180 508 H 1412 Q 1422 508 1422 518 V 538 H 1170 V 518 Q 1170 508 1180 508 Z" fill="#047857"/>
+  <text x="1182" y="528" class="box-title" style="fill:#ffffff;">5. Rolling Update — app2</text>
+  <rect x="1356.6" y="514" width="57.4" height="18" rx="9" fill="#065f46"/>
+  <text x="1385.3" y="526.5" text-anchor="middle" class="badge">Etapa 2</text>
+  <text x="1182" y="556" class="box-text">• Só inicia após app1 saudável</text>
+  <text x="1182" y="571" class="box-text">• Atualiza container + .env.tags</text>
+  <text x="1182" y="586" class="box-text">• app1 absorve 100% tráfego</text>
+  <text x="1182" y="601" class="box-text">• Valida /health/ready == 200</text>
+  <text x="1182" y="616" class="box-text">• Resultado: 0 erros 5xx</text>
+  <text x="1182" y="631" class="box-text">• Rollback repetível via tag</text>
+</g>
+<line x1="296" y1="577" x2="328" y2="577" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<line x1="580" y1="577" x2="612" y2="577" stroke="#be123c" stroke-width="2" marker-end="url(#arrow-rose)"/>
+<line x1="854" y1="577" x2="886" y2="577" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+<line x1="1136" y1="577" x2="1168" y2="577" stroke="#059669" stroke-width="2" marker-end="url(#arrow-emerald)"/>
+<g filter="url(#shadow)">
+  <rect x="58" y="678" width="430" height="156" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <path d="M 68 678 H 478 Q 488 678 488 688 V 708 H 58 V 688 Q 58 678 68 678 Z" fill="#6d28d9"/>
+  <text x="70" y="698" class="box-title" style="fill:#ffffff;">Esteira Dedicada de Banco (BDSD -&gt; Amazon RDS)</text>
+  <text x="70" y="726" class="box-text">• Template: docs/templates/deploy-banco-bdsd.yml</text>
+  <text x="70" y="741" class="box-text">• Dispara scripts/aws-migrate-rds.sh na app1 via SSM</text>
+  <text x="70" y="756" class="box-text">• Lock exclusivo (flock) + checkout do commit exato de zzMaverick/BDSD</text>
+  <text x="70" y="771" class="box-text">• Aplica migrations/*.sql com checksum SHA-256 em public.schema_migrations</text>
+  <text x="70" y="786" class="box-text">• Reaplica GRANTs das 9 roles svc_* preservando políticas RLS/colunas</text>
+  <text x="70" y="801" class="box-text">• Microsserviços nunca executam DDL em runtime (AUTO_MIGRATE=false)</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="518" y="678" width="444" height="156" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+  <path d="M 528 678 H 952 Q 962 678 962 688 V 708 H 518 V 688 Q 518 678 528 678 Z" fill="#047857"/>
+  <text x="530" y="698" class="box-title" style="fill:#ffffff;">Runbook de Recuperação de Desastres &amp; Evidência RTO (RNF-37)</text>
+  <rect x="840.8" y="684" width="113.2" height="18" rx="9" fill="#065f46"/>
+  <text x="897.4" y="696.5" text-anchor="middle" class="badge">51,60 min &lt;= 60m</text>
+  <text x="530" y="726" class="box-text">• Ordem estrita: Rede -&gt; RDS -&gt; Redpanda/Redis -&gt; Apps -&gt; ALB</text>
+  <text x="530" y="741" class="box-text">• Script automatizado: scripts/aws-rto-exercise.sh (modos dry-run/full-env)</text>
+  <text x="530" y="756" class="box-text">• Exercício real executado em hml (07/12/2026 — full-env do zero):</text>
+  <text x="530" y="771" class="box-text">  - Tempo bruto medido: 51,60 min (meta RNF-37: &lt;= 60 min) — APROVADO</text>
+  <text x="530" y="786" class="box-text">  - Tempo líquido automatizado: ~25 min (RDS Multi-AZ 17m11s + EC2/ALB 8m)</text>
+  <text x="530" y="801" class="box-text">• Evidência auditável com timestamps UTC: docs/EVIDENCIA-EXERCICIO-RTO-hml.md</text>
+</g>
+<g filter="url(#shadow)">
+  <rect x="992" y="678" width="430" height="156" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <path d="M 1002 678 H 1412 Q 1422 678 1422 688 V 708 H 992 V 688 Q 992 678 1002 678 Z" fill="#b45309"/>
+  <text x="1004" y="698" class="box-title" style="fill:#ffffff;">Automação Operacional &amp; Controle de Custos</text>
+  <text x="1004" y="726" class="box-text">• scripts/aws-ops.sh &amp; Makefile: 20+ comandos padronizados (SSM, check, ps)</text>
+  <text x="1004" y="741" class="box-text">• scripts/aws-demo-tests.sh: provas ao vivo (borda, rate limit, redpanda, failover)</text>
+  <text x="1004" y="756" class="box-text">• .github/workflows/schedule-stop-start.yml + module.scheduler:</text>
+  <text x="1004" y="771" class="box-text">  - Stop automático 00:00 BRT | Start 09:50 (RDS+msg) e 09:58 (app1+app2)</text>
+  <text x="1004" y="786" class="box-text">• Custo AWS estimado 24x7: US$ 419,90/mês (margem de 16% abaixo de US$ 500)</text>
+  <text x="1004" y="801" class="box-text">• Destruição limpa via terraform destroy após encerramento da disciplina</text>
+</g>
+<text x="36" y="882" class="footer">Workflows: .github/workflows/deploy-infra.yml, schedule-stop-start.yml | Templates para grupos: docs/templates/deploy-microservico.yml, deploy-banco-bdsd.yml</text>
+</svg></div>
+      <figcaption>Figura 4 — Segurança em Profundidade (Zero Trust) e Esteira CI/CD Rolling Update (<code>desenhos-arquitetura/04-seguranca-e-cicd.svg</code>)</figcaption>
+    </figure>
+    
+</div>
+<h2 id="6-estimativa-de-custos-aws-an-lise-de-riscos-e-limites-da-simula-o">6. Estimativa de Custos AWS, Análise de Riscos e Limites da Simulação</h2>
+<h3 id="6-1-resumo-or-ament-rio-aws-us-east-2-730-h-m-s-24-7">6.1 Resumo Orçamentário AWS (<code>us-east-2</code>, 730 h/mês — 24×7)</h3>
+<div class="table-wrap"><table><thead><tr>
+<th>Componente</th>
+<th>Dimensionamento</th>
+<th>Qtd</th>
+<th>Custo Mensal Estimado (USD)</th>
+</tr></thead><tbody>
+<tr>
+<td>EC2 Aplicação (<code>app1</code> e <code>app2</code>)</td>
+<td><code>t3.large</code> (2 vCPU, 8 GB RAM)</td>
+<td>2</td>
+<td>US$ 121,48</td>
+</tr>
+<tr>
+<td>EC2 Mensageria (<code>rp-2</code> + Redis)</td>
+<td><code>t3.large</code> (2 vCPU, 8 GB RAM)</td>
+<td>1</td>
+<td>US$ 60,74</td>
+</tr>
+<tr>
+<td>Armazenamento EBS EC2</td>
+<td><code>gp3</code> 50 GB KMS</td>
+<td>3</td>
+<td>US$ 12,00</td>
+</tr>
+<tr>
+<td>RDS PostgreSQL 17 Multi-AZ</td>
+<td><code>db.t4g.medium</code> + 50 GB <code>gp3</code> + 50 GB backups</td>
+<td>1</td>
+<td>US$ 122,83</td>
+</tr>
+<tr>
+<td>Application Load Balancer + WAFv2</td>
+<td>ALB + 1 LCU + Web ACL (2 regras gerenciadas)</td>
+<td>1</td>
+<td>US$ 35,50</td>
+</tr>
+<tr>
+<td>NAT Gateway + Transferência Egress</td>
+<td>1 NAT GW (<code>us-east-2a</code>, PA-01) + 100 GB egress</td>
+<td>1</td>
+<td>US$ 50,85</td>
+</tr>
+<tr>
+<td>Governança e Observabilidade</td>
+<td>Secrets Manager (5), CloudWatch (10 GB/30d), ECR (20 GB)</td>
+<td>—</td>
+<td>US$ 16,50</td>
+</tr>
+<tr>
+<td><strong>TOTAL ESTIMADO (24×7)</strong></td>
+<td><strong>Teto orçamentário (<code>RES-03</code>): US$ 500,00/mês</strong></td>
+<td>—</td>
+<td><strong>US$ 419,90 (margem de 16,0%)</strong></td>
+</tr>
+</tbody></table></div>
+<p><em>(Em <code>integracao</code>, o <code>module.scheduler</code> reduz ainda mais o custo real ao desligar EC2 e RDS fora do horário comercial.)</em></p>
+<h3 id="6-2-principais-riscos-t-cnicos-e-mitiga-es-implementadas">6.2 Principais Riscos Técnicos e Mitigações Implementadas</h3>
+<ul>
+<li><strong>R-01 (OOM em <code>t3.large</code> com 14 containers por nó):</strong> mitigado com <code>mem_limit</code> explícito no <code>docker-compose.aws.yml</code> (<code>384m</code> por microsserviço, <code>1024m</code> Redpanda, <code>256m</code> ADOT, <code>128m</code> Gateway/Frontends, <code>96m</code> Health-Aggregator) e monitoramento no Dashboard CloudWatch.</li>
+<li><strong>R-02 (Esgotamento de conexões no PostgreSQL — limite 100):</strong> mitigado com <code>DB_POOL_MAX=5</code> (máximo teórico de 90 conexões em 2 nós × 9 serviços) e alarme CloudWatch em <code>DatabaseConnections &gt; 80</code>.</li>
+<li><strong>R-04 (Perda de quórum Raft no Redpanda):</strong> mitigado pela distribuição física em 3 VMs (topologia 2+1) com volumes EBS <code>gp3</code> persistentes e <code>min.insync.replicas=2</code>.</li>
+<li><strong>R-05 (Vazamento de credenciais):</strong> mitigado por <code>.gitignore</code> estrito, Gitleaks bloqueante no CI, zero chaves estáticas em EC2 e segregação <code>.env</code>/<code>.env.usuarios</code>/<code>.env.admin</code>.</li>
+</ul>
+<h3 id="6-3-transpar-ncia-metodol-gica-o-que-a-simula-o-local-n-o-comprova">6.3 Transparência Metodológica: O que a Simulação Local NÃO Comprova</h3>
+<p>Conforme documentado em <code>docs/arquitetura-aws.md</code> (Seção 11), a reprodução simulada em Docker Compose comprova toda a topologia lógica, roteamento, TLS/301, rate limit, payload limit, health check profundo, balanceamento ativo-ativo, failover de nós, rolling update, cluster Redpanda de 3 brokers TLS/SASL, 40 tópicos, Schema Registry e observabilidade. Contudo, aspectos físicos exclusivos da nuvem — como <strong>latência inter-AZ real (0,8–2 ms)</strong>, <strong>comutação DNS do RDS Multi-AZ</strong>, <strong>IOPS/throttling físico de EBS gp3</strong>, <strong>assinaturas L7 do AWS WAFv2</strong>, <strong>rotação gerenciada ACM</strong> e <strong>credenciais temporárias IMDSv2/IAM</strong> — são validados exclusivamente na infraestrutura real da AWS (como comprovado pelo exercício de RTO em <code>hml</code> e pelos testes de <code>scripts/aws-demo-tests.sh</code>).</p>
+<hr>
+<h2 id="7-roteiro-completo-de-reprodu-o-simulada-para-o-avaliador">7. Roteiro Completo de Reprodução Simulada (Para o Avaliador)</h2>
+<p>Todo o ambiente necessário para reproduzir de forma simulada o trabalho da Equipe de Infraestrutura está na raiz extraída deste pacote ZIP (<strong><code>infra-portal-b2b/</code></strong>).</p>
+<h3 id="7-1-pr-requisitos">7.1 Pré-requisitos</h3>
+<ul>
+<li><strong>Docker Engine</strong> e <strong>Docker Compose v2</strong> (<code>docker compose version</code>);</li>
+<li><code>bash</code>, <code>curl</code> e <code>openssl</code> (padrão em Linux/macOS/WSL2);</li>
+<li><em>(Opcional)</em> <strong>Terraform ≥ 1.7.0</strong> para validar a sintaxe e os módulos IaC localmente sem conta AWS;</li>
+<li>Recursos recomendados: <strong>16 GB RAM e 4 vCPU</strong> para a stack completa de 40 containers (ou <strong>8 GB RAM</strong> para subir apenas a infraestrutura base via <code>make infra-up</code>).</li>
+</ul>
+<h3 id="7-2-passo-1-auditoria-est-tica-automatizada-iac-compose-seguran-a-e-t-picos">7.2 Passo 1 — Auditoria Estática Automatizada (IaC, Compose, Segurança e Tópicos)</h3>
+<pre><code class="lang-bash">cd infra-portal-b2b
+bash ./scripts/infra-check.sh</code></pre>
+<p><strong>Resultado esperado:</strong> <code>RESUMO: PASS=11 | FAIL=0</code> (validando <code>terraform fmt</code>, <code>terraform validate</code> em <code>integracao</code>, <code>hml</code> e <code>prod</code>, ausência de <code>:latest</code>, ausência de credenciais literais, rotação RDS ≤ 90d, 31 tópicos + 9 DLTs, <code>docker-compose.app3.yml</code> e redirects de front-ends).</p>
+<h3 id="7-3-passo-2-inicializa-o-simulada-completa-1-comando">7.3 Passo 2 — Inicialização Simulada Completa (1 Comando)</h3>
+<pre><code class="lang-bash">cd infra-portal-b2b
+./scripts/deploy.sh
+# Equivalente via Makefile: make deploy</code></pre>
+<p>Este comando executa toda a cadeia de bootstrap:</p>
+<ol>
+<li>Cria <code>.env</code> a partir de <code>.env.example</code>;</li>
+<li>Gera a autoridade certificadora (CA), certificados TLS e <code>truststore.p12</code> do Redpanda em <code>./certs/redpanda/</code> (<code>scripts/gen_certs.sh</code>);</li>
+<li>Constrói e inicia os <strong>40 containers</strong> em <code>portal-net</code>:</li>
+</ol>
+<ul>
+<li><code>pg-primary</code> (<code>:5432</code>) e <code>pg-replica</code> (<code>:5433</code>) — PostgreSQL 17.6 em streaming replication com roles <code>svc_*</code>;</li>
+<li><code>rp-0</code>, <code>rp-1</code>, <code>rp-2</code> — Cluster Redpanda v24.1.8 com TLS + SASL/SCRAM-SHA-256 + Schema Registry (<code>:18081</code>);</li>
+<li><code>redis</code> (<code>:6379</code>) — Denylist de tokens;</li>
+<li><code>gateway</code> (<code>:8080</code> → <code>301</code> → <code>:8443</code> HTTPS) + <code>health-aggregator</code> (<code>:8089</code>) + <code>frontends</code>;</li>
+<li><strong>18 containers de microsserviços em ativo-ativo</strong> (<code>app1-*</code> e <code>app2-*</code>, portas <code>8101</code> a <code>8109</code>);</li>
+<li><strong>3 ferramentas administrativas</strong> em <code>127.0.0.1</code> (PgAdmin <code>:5050</code>, Kafka UI <code>:8090</code>, Uptime Kuma <code>:3001</code>);</li>
+<li><strong>10 containers de observabilidade</strong> (Prometheus <code>:9090</code>, Alertmanager <code>:9093</code>, Grafana <code>:3000</code>, Loki <code>:3100</code>, Promtail, Jaeger <code>:16686</code>, cAdvisor, node-exporter, postgres-exporter, kafka-exporter);</li>
+</ul>
+<ol>
+<li>Executa <code>scripts/init_topics.sh</code>, criando os <strong>31 tópicos oficiais + 9 DLTs</strong> (RF=3, <code>min.insync.replicas=2</code>) e configurando o Schema Registry em <code>BACKWARD</code>;</li>
+<li>Aguarda <code>/health/ready</code>, <code>/health/ready/app1</code> e <code>/health/ready/app2</code> retornarem HTTP <code>200</code>.</li>
+</ol>
+<h3 id="7-4-passo-3-bateria-de-valida-o-din-mica-e-provas-de-resili-ncia">7.4 Passo 3 — Bateria de Validação Dinâmica e Provas de Resiliência</h3>
+<p>Com a stack no ar, execute as provas abaixo:</p>
+<pre><code class="lang-bash"># 1. Suíte automatizada completa (estática + dinâmica: 301, TLS, balanceamento, 9 APIs, 7 fronts, 413, 429, Redpanda TLS/SASL)
+bash ./scripts/infra-check.sh
+
+# 2. Verificar redirect HTTP 301 -&gt; HTTPS e cabeçalhos de segurança + correlationId
+curl -i http://localhost:8080/health
+curl -ki https://localhost:8443/health/ready
+
+# 3. Comprovar balanceamento ativo-ativo (X-Served-By alternando entre app1 e app2)
+for i in $(seq 1 10); do
+  curl -skI https://localhost:8443/api/v1/produtos/health | grep -iE &#x27;x-served-by|x-service-name|x-correlation-id&#x27;
+done
+
+# 4. Provar failover sem erro 5xx ao derrubar um serviço em app1 (app2 absorve 100%)
+docker stop app1-produtos
+curl -sk -o /dev/null -w &quot;HTTP %{http_code}\n&quot; https://localhost:8443/api/v1/produtos/health
+docker start app1-produtos
+
+# 5. Provar tolerância a falhas do cluster Redpanda (quórum 2/3 continua operacional sem rp-2)
+docker stop portal-b2b-rp-2
+docker exec portal-b2b-rp-0 rpk cluster info --brokers rp-0:9092 \
+  --tls-enabled --tls-truststore /etc/redpanda/certs/ca.crt \
+  --user admin --password &quot;$(grep ^REDPANDA_SUPERUSER_PASSWORD= .env | cut -d= -f2)&quot; \
+  --sasl-mechanism SCRAM-SHA-256
+docker start portal-b2b-rp-2
+
+# 6. Provar Rolling Update zero-downtime (app1 -&gt; valida /health/ready/app1 -&gt; app2)
+./scripts/rolling_update.sh 1.0.1
+
+# 7. (Opcional) Provar escalabilidade horizontal adicionando a 3ª instância (app3 — RNF-14)
+docker compose -f docker-compose.yml -f docker-compose.app3.yml up -d</code></pre>
+<h3 id="7-5-passo-4-inspe-o-visual-das-interfaces-e-observabilidade-local">7.5 Passo 4 — Inspeção Visual das Interfaces e Observabilidade Local</h3>
+<ul>
+<li><strong>Front-ends via Gateway:</strong> <code>https://localhost:8443/logistica/</code> (e <code>/usuarios/</code>, <code>/produtos/</code>, <code>/fornecimentos/</code>, <code>/demanda/</code>, <code>/negociacao/</code>, <code>/pedidos/</code>)</li>
+<li><strong>Grafana (Dashboard pronto):</strong> <code>http://127.0.0.1:3000</code></li>
+<li><strong>Prometheus / Alertmanager:</strong> <code>http://127.0.0.1:9090</code> / <code>http://127.0.0.1:9093</code></li>
+<li><strong>Jaeger (Tracing distribuído):</strong> <code>http://127.0.0.1:16686</code></li>
+<li><strong>Kafka UI (40 tópicos e mensagens):</strong> <code>http://127.0.0.1:8090</code></li>
+<li><strong>PgAdmin 4 (<code>pg-primary</code> e <code>pg-replica</code> pré-cadastrados):</strong> <code>http://127.0.0.1:5050</code></li>
+<li><strong>Uptime Kuma:</strong> <code>http://127.0.0.1:3001</code></li>
+</ul>
+<h3 id="7-6-passo-5-valida-o-do-terraform-opcional-sem-custo-na-aws">7.6 Passo 5 — Validação do Terraform (Opcional, sem custo na AWS)</h3>
+<pre><code class="lang-bash">cd infra-portal-b2b/terraform/envs/integracao
+terraform init -backend=false
+terraform validate</code></pre>
+<p><em>(Para provisionamento real em uma conta AWS, seguir <code>terraform/README.md</code> e <code>docs/guia-iniciante-aws.md</code>.)</em></p>
+<h3 id="7-7-encerramento-limpo">7.7 Encerramento Limpo</h3>
+<pre><code class="lang-bash">cd infra-portal-b2b
+make down</code></pre>
+<hr>
+<h2 id="8-ndice-completo-das-especifica-es-inclu-das-no-pacote">8. Índice Completo das Especificações Incluídas no Pacote</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Artefato</th>
+<th>Caminho no Pacote ZIP (<code>infra-portal-b2b/</code>)</th>
+<th>Finalidade</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Relatório Técnico (MD / HTML)</strong></td>
+<td><code>RELATORIO-TECNICO-INFRAESTRUTURA.md</code> / <code>.html</code></td>
+<td>Relatório consolidado exigido na entrega</td>
+</tr>
+<tr>
+<td><strong>Desenhos da Arquitetura (4 SVGs + HTML + Mermaid)</strong></td>
+<td><code>desenhos-arquitetura/</code></td>
+<td>Desenhos vetoriais AWS, Local, Eventos/Observabilidade e Segurança/CI-CD</td>
+</tr>
+<tr>
+<td><strong>Especificação da Arquitetura AWS</strong></td>
+<td><code>docs/arquitetura-aws.md</code></td>
+<td>Arquitetura detalhada, ADRs, matriz de requisitos, custos, riscos, premissas e runbook DR</td>
+</tr>
+<tr>
+<td><strong>Demarcação de Jurisdição (122 Requisitos)</strong></td>
+<td><code>docs/JURISDICAO-INFRA-E-DEMARCACAO-REQUISITOS.md</code></td>
+<td>Fronteira formal entre Infraestrutura e os demais 8 grupos</td>
+</tr>
+<tr>
+<td><strong>Especificação de Requisitos v1.1</strong></td>
+<td><code>docs/03-REQUISITOS-PORTAL-B2B-v1.0.md</code></td>
+<td>Documento-base de requisitos do Portal B2B</td>
+</tr>
+<tr>
+<td><strong>Evidência Real de RTO (DR)</strong></td>
+<td><code>docs/EVIDENCIA-EXERCICIO-RTO-hml.md</code></td>
+<td>Registro auditável do exercício <code>full-env</code> em <code>hml</code> (51,60 min ≤ 60 min)</td>
+</tr>
+<tr>
+<td><strong>Catálogo de Eventos (40 Tópicos)</strong></td>
+<td><code>CONTRACTS.md</code></td>
+<td>Fonte única da verdade dos 31 tópicos + 9 DLTs + envelope JSON</td>
+</tr>
+<tr>
+<td><strong>Diretrizes para os 9 Grupos</strong></td>
+<td><code>ORIENTACOES-ARQUITETURA-GRUPOS.md</code></td>
+<td>Manual unificado de arquitetura, banco, eventos, RBAC, LGPD e SLAs</td>
+</tr>
+<tr>
+<td><strong>Guias Operacionais e de Deploy</strong></td>
+<td><code>docs/GUIA-*.md</code></td>
+<td>Guias de deploy (microsserviços, front-end, BD), acesso DBA via SSM e observabilidade</td>
+</tr>
+<tr>
+<td><strong>Checklist de Produção e HA</strong></td>
+<td><code>checklist_producao.txt</code></td>
+<td>Estado real do ambiente <code>integracao</code> e roteiro de virada para <code>prod</code></td>
+</tr>
+<tr>
+<td><strong>Código IaC Terraform (11 Módulos)</strong></td>
+<td><code>terraform/</code></td>
+<td>Especificação executável completa dos recursos AWS</td>
+</tr>
+<tr>
+<td><strong>Stack Simulada Local &amp; AWS</strong></td>
+<td><code>docker-compose*.yml</code>, <code>gateway/</code>, <code>observabilidade/</code>, <code>scripts/</code>, <code>services/</code></td>
+<td>Ambiente 100% reproduzível localmente e scripts de operação AWS</td>
+</tr>
+</tbody></table></div>
+<hr>
+<p><em>Relatório elaborado e validado pela Equipe de Infraestrutura e DevOps — <strong>Pedro Cardoso da Mata</strong>, <strong>Antoniel Brito Andrade</strong> e <strong>Flaelisnanda Oliveira dos Santos Dacio</strong>.</em></p>
+  </main>
+</body>
+</html>
